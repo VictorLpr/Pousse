@@ -1,4 +1,4 @@
-import type { AgeRange, Child } from '@/modules/auth/domain/entities/child';
+import type { AgeRange, Child, ChildAvatar } from '@/modules/auth/domain/entities/child';
 
 const AGE_RANGE_LABELS: Record<AgeRange, string> = {
   '4-7': '4–7',
@@ -17,6 +17,26 @@ export function ageRangeWithYears(ageRange: AgeRange): string {
  */
 export function birthDateFromParts(day: string, month: string, year: string): string {
   return `${year.trim()}-${month.trim().padStart(2, '0')}-${day.trim().padStart(2, '0')}`;
+}
+
+/** The day, month and year a form shows for a `YYYY-MM-DD` birth date, e.g. "07", "03", "2018". */
+export function birthDateParts(birthDate: string): { day: string; month: string; year: string } {
+  const [year = '', month = '', day = ''] = birthDate.split('-');
+  return { day, month, year };
+}
+
+const AVATAR_LABELS: Record<ChildAvatar, string> = {
+  cat: 'Chat',
+  dog: 'Chien',
+  rabbit: 'Lapin',
+  bird: 'Oiseau',
+  fish: 'Poisson',
+  turtle: 'Tortue',
+};
+
+/** E.g. "Chat". */
+export function avatarLabel(avatar: ChildAvatar): string {
+  return AVATAR_LABELS[avatar];
 }
 
 export function childInitial(firstName: string): string {
