@@ -1,4 +1,4 @@
-import { and, desc, eq, lte } from 'drizzle-orm';
+import { and, between, desc, eq, lt, lte } from 'drizzle-orm';
 
 import { createPhotoRepository, type PhotoRow } from '#/modules/journal/photo-repository.js';
 import type { DbExecutor } from '#/shared/db/client.js';
@@ -78,6 +78,25 @@ export function createEntryRepository(db: DbExecutor) {
       return selectEntries()
         .where(eq(journalEntry.childId, childId))
         .orderBy(desc(journalEntry.date));
+    },
+
+    /** A child's entries from `firstDay` to `lastDay`, both included, newest day first. */
+    listBetween(childId: string, firstDay: string, lastDay: string): Promise<EntryRow[]> {
+      return selectEntries()
+        .where(
+          and(eq(journalEntry.childId, childId), between(journalEntry.date, firstDay, lastDay)),
+        )
+        .orderBy(desc(journalEntry.date));
+    },
+
+    /** Whether a child has an entry on a day before `day`. */
+    async hasEntryBefore(childId: string, day: string): Promise<boolean> {
+      const rows = await db
+        .select({ id: journalEntry.id })
+        .from(journalEntry)
+        .where(and(eq(journalEntry.childId, childId), lt(journalEntry.date, day)))
+        .limit(1);
+      return rows.length > 0;
     },
 
     /**

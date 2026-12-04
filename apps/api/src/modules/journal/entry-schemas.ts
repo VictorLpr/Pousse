@@ -60,6 +60,9 @@ export const entriesQuery = z.object({ childId: z.uuid() });
 
 export const streakQuery = z.object({ childId: z.uuid(), today: localDate });
 
+/** Any day of the ISO week to read: past weeks are browsed, so it needn't be near today. */
+export const weekQuery = z.object({ childId: z.uuid(), day: localDate });
+
 /**
  * A journal entry as the API returns it: the emotion by code, the photo's
  * file name and type (or `null`), no internal id.
@@ -80,6 +83,19 @@ export type EntryResponse = z.infer<typeof entryResponse>;
 export const createEntryResponse = entryResponse.extend({ awardedBadges });
 
 export type CreateEntryResponse = z.infer<typeof createEntryResponse>;
+
+/**
+ * One ISO week of a child's journal, Monday to Sunday (the challenges' week):
+ * its entries newest day first, and whether an earlier entry exists, so the
+ * client knows if there is a previous week to go back to.
+ */
+export const weekResponse = z.object({
+  weekStart: z.iso.date(),
+  entries: z.array(entryResponse),
+  hasEarlier: z.boolean(),
+});
+
+export type WeekResponse = z.infer<typeof weekResponse>;
 
 /** Consecutive evenings with an entry, up to `today` or, failing that, the day before. */
 export const streakResponse = z.object({ streak: z.number().int().nonnegative() });

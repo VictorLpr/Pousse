@@ -1,3 +1,9 @@
+/**
+ * Calendar arithmetic on `YYYY-MM-DD` days, shared by every module. Date
+ * computation only, no business rule here (ADR-0006): which week a challenge
+ * or a journal page covers is the module's call.
+ */
+
 const DAY_MS = 86_400_000;
 
 /** `day` moved by whole days, both `YYYY-MM-DD`. */

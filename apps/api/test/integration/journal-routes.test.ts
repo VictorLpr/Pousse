@@ -102,6 +102,7 @@ describe('journal routes', () => {
       { method: 'GET', url: `/journal/entries?childId=${UNKNOWN_ID}` },
       { method: 'PATCH', url: `/journal/entries/${UNKNOWN_ID}` },
       { method: 'GET', url: `/journal/streak?childId=${UNKNOWN_ID}&today=${isoDate()}` },
+      { method: 'GET', url: `/journal/week?childId=${UNKNOWN_ID}&day=${isoDate()}` },
     ] as const)('answers 401 UNAUTHORIZED to $method $url without a session', async (route) => {
       const response = await app().inject({ ...route, payload: { text: 'Souvenir' } });
 
@@ -558,6 +559,137 @@ describe('journal routes', () => {
 
       expect(response.statusCode).toBe(404);
       expect(response.json()).toMatchObject({ code: 'CHILD_NOT_FOUND' });
+    });
+  });
+
+  describe('GET /journal/week', () => {
+    // A fixed ISO week, Monday 2026-11-23 to Sunday 2026-11-29: the route takes any day.
+    const MONDAY = '2026-11-23';
+    const WEEK = [
+      '2026-11-23',
+      '2026-11-24',
+      '2026-11-25',
+      '2026-11-26',
+      '2026-11-27',
+      '2026-11-28',
+      '2026-11-29',
+    ];
+    const SUNDAY_BEFORE = '2026-11-22';
+    const MONDAY_AFTER = '2026-11-30';
+
+    type WeekBody = {
+      weekStart: string;
+      entries: { date: string; emotionCode: string; photo: unknown }[];
+      hasEarlier: boolean;
+    };
+
+    function getWeek(parent: SignedInParent, childId: string, day: string) {
+      return app().inject({
+        method: 'GET',
+        url: '/journal/week',
+        query: { childId, day },
+        cookies: parent.cookies,
+      });
+    }
+
+    it('answers an empty week with its Monday and nothing earlier', async () => {
+      const { parent, child } = await parentWithChild();
+
+      const response = await getWeek(parent, child.id, '2026-11-25');
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ weekStart: MONDAY, entries: [], hasEarlier: false });
+    });
+
+    it('returns a full week, Sunday to Monday, each entry with its emotion and photo', async () => {
+      const { parent, child } = await parentWithChild();
+      await insertEntries(child.id, WEEK);
+      const [wednesday] = await db()
+        .select({ id: journalEntry.id })
+        .from(journalEntry)
+        .where(eq(journalEntry.date, '2026-11-25'));
+      if (!wednesday) throw new Error('Wednesday entry not written');
+      await db()
+        .insert(photo)
+        .values({ journalEntryId: wednesday.id, ...PHOTO });
+
+      const response = await getWeek(parent, child.id, MONDAY);
+
+      expect(response.statusCode).toBe(200);
+      const body = response.json<WeekBody>();
+      expect(body.weekStart).toBe(MONDAY);
+      expect(body.hasEarlier).toBe(false);
+      expect(body.entries.map(({ date }) => date)).toEqual([...WEEK].reverse());
+      expect(body.entries.every(({ emotionCode }) => emotionCode === 'happy')).toBe(true);
+      expect(body.entries.map(({ photo: entryPhoto }) => entryPhoto)).toEqual(
+        WEEK.map((date) => (date === '2026-11-25' ? PHOTO : null)).reverse(),
+      );
+    });
+
+    it.each([
+      { case: 'its Monday', day: MONDAY },
+      { case: 'its Sunday', day: '2026-11-29' },
+    ])('keeps the week from Monday to Sunday when asked for $case', async ({ day }) => {
+      const { parent, child } = await parentWithChild();
+      await insertEntries(child.id, [SUNDAY_BEFORE, MONDAY, '2026-11-29', MONDAY_AFTER]);
+
+      const response = await getWeek(parent, child.id, day);
+
+      const body = response.json<WeekBody>();
+      expect(body.weekStart).toBe(MONDAY);
+      expect(body.entries.map(({ date }) => date)).toEqual(['2026-11-29', MONDAY]);
+    });
+
+    it.each([
+      { case: 'an entry the Sunday before', dates: [SUNDAY_BEFORE], hasEarlier: true },
+      { case: 'an entry weeks before', dates: ['2026-10-01', '2026-11-25'], hasEarlier: true },
+      { case: 'entries in the week only', dates: [MONDAY, '2026-11-25'], hasEarlier: false },
+      { case: 'an entry after the week only', dates: [MONDAY_AFTER], hasEarlier: false },
+    ])('answers hasEarlier $hasEarlier with $case', async ({ dates, hasEarlier }) => {
+      const { parent, child } = await parentWithChild();
+      await insertEntries(child.id, dates);
+
+      const response = await getWeek(parent, child.id, '2026-11-25');
+
+      expect(response.json<WeekBody>().hasEarlier).toBe(hasEarlier);
+    });
+
+    it("leaves a sibling's entries out, earlier ones included", async () => {
+      const { parent, child } = await parentWithChild();
+      const sibling = await insertChild(db(), parent.id, { firstName: 'Noé' });
+      await insertEntries(sibling.id, [SUNDAY_BEFORE, MONDAY]);
+
+      const response = await getWeek(parent, child.id, MONDAY);
+
+      expect(response.json()).toEqual({ weekStart: MONDAY, entries: [], hasEarlier: false });
+    });
+
+    it('answers 404 CHILD_NOT_FOUND for a child of another parent', async () => {
+      const { child } = await parentWithChild();
+      await insertEntries(child.id, [MONDAY]);
+      const stranger = await signUpParent(app());
+
+      const response = await getWeek(stranger, child.id, MONDAY);
+
+      expect(response.statusCode).toBe(404);
+      expect(response.json()).toMatchObject({ code: 'CHILD_NOT_FOUND' });
+    });
+
+    it.each<{ case: string; query: Record<string, string> }>([
+      { case: 'without a day', query: {} },
+      { case: 'with a day that is not a date', query: { day: '2026-11-31' } },
+    ])('answers 400 VALIDATION_FAILED $case', async ({ query }) => {
+      const { parent, child } = await parentWithChild();
+
+      const response = await app().inject({
+        method: 'GET',
+        url: '/journal/week',
+        query: { childId: child.id, ...query },
+        cookies: parent.cookies,
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(response.json()).toMatchObject({ code: 'VALIDATION_FAILED' });
     });
   });
 

@@ -124,7 +124,7 @@ src/
   modules/
     auth/       journal/       challenges/       memories/       letters/
   shared/
-    db/         errors/        config/
+    db/         errors/        config/        dates/
 ```
 
 - **A route never touches a repository directly** — always through a
@@ -137,7 +137,8 @@ src/
   `modules/auth/index.ts`, injected by `app.ts`), and its queries never read
   the `child` table.
 - `shared/` only holds infrastructure (database connection, error types,
-  configuration) — no business logic.
+  configuration, calendar arithmetic on `YYYY-MM-DD` days) — no business
+  logic: which week a challenge or a journal page covers stays in its module.
 - A module is exposed as a Fastify plugin (`app.register(xModule, {
 prefix: '/x' })`, see `src/app.ts`). Crossing a module boundary must fail
   at startup, not only in review.

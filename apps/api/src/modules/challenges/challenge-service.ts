@@ -13,7 +13,7 @@ import type {
   CompleteChallengeResponse,
   WeekResponse,
 } from '#/modules/challenges/challenge-schemas.js';
-import { addDays, daysBetween, mondayOf } from '#/modules/challenges/week.js';
+import { addDays, daysBetween, mondayOf } from '#/shared/dates/days.js';
 import { AppError, ConflictError, NotFoundError, ValidationError } from '#/shared/errors/index.js';
 
 /** How many challenges a child is offered each week (ADR-0005). */
