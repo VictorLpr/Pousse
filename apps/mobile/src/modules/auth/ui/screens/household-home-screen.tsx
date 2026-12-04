@@ -160,9 +160,11 @@ function ChildRow({ child, isDisabled, isSelecting, onPress, onEdit }: ChildRowP
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Modifier le profil de ${child.firstName}`}
+        accessibilityState={{ disabled: isDisabled }}
+        disabled={isDisabled}
         onPress={onEdit}
         hitSlop={8}
-        style={({ pressed }) => [styles.editButton, pressed && styles.pressed]}
+        style={({ pressed }) => [styles.editButton, pressed && !isDisabled && styles.pressed]}
       >
         <Pencil size={18} color={colors.inkSoft} strokeWidth={1.9} />
       </Pressable>

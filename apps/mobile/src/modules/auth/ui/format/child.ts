@@ -39,6 +39,13 @@ export function avatarLabel(avatar: ChildAvatar): string {
   return AVATAR_LABELS[avatar];
 }
 
+/** E.g. "Avatar de Léa : chat", or "Avatar : chat" while the first name is blank. */
+export function avatarAccessibilityLabel(firstName: string, avatar: ChildAvatar): string {
+  const name = firstName.trim();
+  const owner = name ? `Avatar de ${name}` : 'Avatar';
+  return `${owner} : ${avatarLabel(avatar).toLowerCase()}`;
+}
+
 export function childInitial(firstName: string): string {
   return firstName.trim().charAt(0).toUpperCase() || '?';
 }

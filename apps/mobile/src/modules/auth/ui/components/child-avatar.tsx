@@ -5,7 +5,7 @@ import {
   type Child,
   type ChildAvatar as ChildAvatarCode,
 } from '@/modules/auth/domain/entities/child';
-import { avatarLabel, childInitial } from '@/modules/auth/ui/format/child';
+import { avatarAccessibilityLabel, childInitial } from '@/modules/auth/ui/format/child';
 import { Avatar } from '@/shared/ui/components/avatar';
 import { colors } from '@/shared/ui/theme';
 
@@ -51,7 +51,7 @@ export function ChildAvatar({ child, size = 52 }: ChildAvatarProps) {
       initial={initial}
       size={size}
       icon={<AvatarIcon avatar={avatar} size={size * 0.5} />}
-      label={`Avatar de ${child.firstName} : ${avatarLabel(avatar).toLowerCase()}`}
+      label={avatarAccessibilityLabel(child.firstName, avatar)}
     />
   );
 }

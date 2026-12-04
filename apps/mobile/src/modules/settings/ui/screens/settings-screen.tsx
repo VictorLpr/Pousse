@@ -93,7 +93,8 @@ export function SettingsScreen() {
         icon={<Pencil size={20} color={colors.ink} strokeWidth={1.9} />}
         title="Modifier le profil"
         subtitle="Prénom, date de naissance, avatar"
-        accessibilityHint={`Ouvre le profil de ${activeChild.firstName}`}
+        accessibilityLabel={`Modifier le profil de ${activeChild.firstName}`}
+        accessibilityHint="Prénom, date de naissance, avatar"
         onPress={() => router.push(`/children/${activeChild.id}/edit`)}
       />
       <Divider />

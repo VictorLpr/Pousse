@@ -30,8 +30,8 @@ export type ChildRecord = NewChild & { readonly id: string };
 /**
  * Fake children API (`/children`): same rules, codes and English messages.
  * A first name is 1 to 50 characters once trimmed. A child is 4 to 12 years
- * old when the profile is created and when its birth date is corrected; the age range is computed on every read, so it
- * moves on as the child grows. A profile is created with its parental
+ * old when the profile is created and when its birth date is corrected; the
+ * age range is computed on every read, so it moves on as the child grows. A profile is created with its parental
  * consent, which is recorded along with it and never updated.
  */
 export class InMemoryChildRepository implements ChildRepository {
