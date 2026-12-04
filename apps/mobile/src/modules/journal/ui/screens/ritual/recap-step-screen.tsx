@@ -16,13 +16,10 @@ import { useActiveChild } from '@/modules/auth/ui/state/active-child-context';
 import { useEmotions } from '@/modules/journal/ui/hooks/use-emotions';
 import { FROM_RECAP } from '@/modules/journal/ui/hooks/use-ritual-step-navigation';
 import { useRitualDraft } from '@/modules/journal/ui/state/ritual-draft-context';
+import { capitalize } from '@/shared/ui/format/text';
 import { colors, fonts } from '@/shared/ui/theme';
 
 const EDIT_HINT = "Ouvre l'étape, puis revient au récap";
-
-function capitalize(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
 
 export function RecapStepScreen() {
   const router = useRouter();

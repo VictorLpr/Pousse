@@ -1,3 +1,5 @@
+import { capitalize } from '@/shared/ui/format/text';
+
 const FULL_DATE_FORMAT = new Intl.DateTimeFormat('fr-FR', {
   weekday: 'long',
   day: 'numeric',
@@ -15,10 +17,6 @@ const DAY_MONTH_FORMAT = new Intl.DateTimeFormat('fr-FR', {
 });
 
 const MONTH_FORMAT = new Intl.DateTimeFormat('fr-FR', { month: 'long' });
-
-function capitalize(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
 
 /** E.g. "Mardi 8 juillet". */
 export function formatFullDate(date: Date): string {

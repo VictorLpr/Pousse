@@ -13,13 +13,10 @@ import { OverlineLabel } from '@/shared/ui/components/overline-label';
 import { ScreenContainer } from '@/shared/ui/components/screen-container';
 import { ScreenHeader } from '@/shared/ui/components/screen-header';
 import { formatFullDate } from '@/shared/ui/format/date';
+import { capitalize } from '@/shared/ui/format/text';
 import { useActiveChild } from '@/modules/auth/ui/state/active-child-context';
 import { useAsyncData } from '@/shared/ui/hooks/use-async-data';
 import { colors, fonts } from '@/shared/ui/theme';
-
-function capitalize(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
 
 export function JournalScreen() {
   const services = useServices();
