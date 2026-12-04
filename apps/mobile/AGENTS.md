@@ -212,6 +212,11 @@ module's entities goes in that module's `ui/components/`. Style with `StyleSheet
   `ScreenContainer` (never redirect while loading — this broke deep links once), then
   `!activeChild` → `<Redirect href="/" />`. `selectChild` rejects when the child can't be
   loaded: the caller shows the error; only the latest selection lands.
+  The device remembers the active child's id, and nothing else, through the
+  `ActiveChildPreference` port (`localStorage` on the web, `expo-secure-store` natively,
+  picked by the `.native.ts` suffix). Once the session is known, the provider restores it
+  (`RestoreActiveChild`: that child if still in the household, else the first one) and
+  `isLoading` stays true until then; sign-out forgets it.
 - A screen loads its data with `useAsyncData(key, load)` (`shared/ui/hooks/`), keyed by
   what the data depends on (`activeChild?.id ?? null`, `account?.id ?? null`), and shows
   `LoadStatus` (`shared/ui/components/`) until it is `ready`: a labelled `progressbar`

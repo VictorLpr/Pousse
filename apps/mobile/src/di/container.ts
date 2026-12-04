@@ -2,6 +2,7 @@ import { CompleteEveningRitual } from '@/modules/journal/application/use-cases/c
 import { ChooseChallenge } from '@/modules/challenges/application/use-cases/choose-challenge';
 import { CompleteChallenge } from '@/modules/challenges/application/use-cases/complete-challenge';
 import { CreateChildProfile } from '@/modules/auth/application/use-cases/create-child-profile';
+import { ForgetActiveChild } from '@/modules/auth/application/use-cases/forget-active-child';
 import { GetChild } from '@/modules/auth/application/use-cases/get-child';
 import { GetEveningStreak } from '@/modules/journal/application/use-cases/get-evening-streak';
 import { GetJournalEntries } from '@/modules/journal/application/use-cases/get-journal-entries';
@@ -11,6 +12,8 @@ import { ListChildren } from '@/modules/auth/application/use-cases/list-children
 import { ListEmotions } from '@/modules/journal/application/use-cases/list-emotions';
 import { PickRitualPhoto } from '@/modules/journal/application/use-cases/pick-ritual-photo';
 import { RegisterParent } from '@/modules/auth/application/use-cases/register-parent';
+import { RememberActiveChild } from '@/modules/auth/application/use-cases/remember-active-child';
+import { RestoreActiveChild } from '@/modules/auth/application/use-cases/restore-active-child';
 import { RestoreSession } from '@/modules/auth/application/use-cases/restore-session';
 import { SetEveningReminder } from '@/modules/auth/application/use-cases/set-evening-reminder';
 import { SignInParent } from '@/modules/auth/application/use-cases/sign-in-parent';
@@ -18,6 +21,7 @@ import { SignOutParent } from '@/modules/auth/application/use-cases/sign-out-par
 import { UpdateParentName } from '@/modules/auth/application/use-cases/update-parent-name';
 import { BetterAuthGateway } from '@/modules/auth/infrastructure/http/better-auth-gateway';
 import { createAuthClientSetup } from '@/modules/auth/infrastructure/http/auth-client-setup';
+import { DeviceActiveChildPreference } from '@/modules/auth/infrastructure/device/device-active-child-preference';
 import { HttpChildRepository } from '@/modules/auth/infrastructure/http/http-child-repository';
 import { HttpConsentRepository } from '@/modules/auth/infrastructure/http/http-consent-repository';
 import type { ParentAuthClient } from '@/modules/auth/infrastructure/http/parent-auth-client';
@@ -73,6 +77,9 @@ export interface AppServices {
   readonly createChildProfile: CreateChildProfile;
   readonly listChildren: ListChildren;
   readonly getChild: GetChild;
+  readonly restoreActiveChild: RestoreActiveChild;
+  readonly rememberActiveChild: RememberActiveChild;
+  readonly forgetActiveChild: ForgetActiveChild;
   readonly completeEveningRitual: CompleteEveningRitual;
   readonly getJournalEntries: GetJournalEntries;
   readonly getEveningStreak: GetEveningStreak;
@@ -216,6 +223,8 @@ export function createAppServices(): AppServices {
     badges: badgeRepository,
     challenges: challengeRepository,
   } = createJournalAndChallengeAdapters(api, childRepository, idGenerator, clock);
+  // Device state, not backend data: the same adapter on the fake backend and the API.
+  const activeChildPreference = new DeviceActiveChildPreference();
 
   return {
     hasDemoAccounts: USES_FAKE_BACKEND,
@@ -227,6 +236,9 @@ export function createAppServices(): AppServices {
     createChildProfile: new CreateChildProfile(childRepository),
     listChildren: new ListChildren(childRepository),
     getChild: new GetChild(childRepository),
+    restoreActiveChild: new RestoreActiveChild(childRepository, activeChildPreference),
+    rememberActiveChild: new RememberActiveChild(activeChildPreference),
+    forgetActiveChild: new ForgetActiveChild(activeChildPreference),
     completeEveningRitual: new CompleteEveningRitual(journalRepository),
     getJournalEntries: new GetJournalEntries(journalRepository),
     getEveningStreak: new GetEveningStreak(journalRepository),
