@@ -5,12 +5,11 @@ Read the exact versioned docs at https://docs.expo.dev/versions/v57.0.0/ before 
 # Pousse — Rules for agents
 
 Pousse is a parent/child evening-ritual app (React Native + Expo SDK 57, expo-router,
-TypeScript strict). The app is moving onto the API module by module: auth (sign-up,
-sign-in, session) goes to BetterAuth, children and their consent to `/children`, the
-journal, its streak and the emotion catalog to `/journal`; the other
-data still lives in in-memory repositories that act as a fake backend, until HTTP adapters
-replace them. These rules are mandatory for
-any change.
+TypeScript strict). Every module talks to the API: auth (sign-up, sign-in, session) goes
+to BetterAuth, children and their consent to `/children`, the journal, its streak and the
+emotion catalog to `/journal`, the weekly challenges and the badges to `/challenges`. The
+in-memory repositories remain as a fake backend for the dev preview and the demo
+(`USES_FAKE_BACKEND`, §1). These rules are mandatory for any change.
 
 ## 1. Modules by business domain, hexagonal inside each (non-negotiable)
 
