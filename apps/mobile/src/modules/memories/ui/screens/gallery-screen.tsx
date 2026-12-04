@@ -5,6 +5,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useServices } from '@/di/services-provider';
 import { emotionLabel } from '@/modules/journal/ui/format/emotion';
 import { useEmotions } from '@/modules/journal/ui/hooks/use-emotions';
+import { photoCountLabel } from '@/modules/memories/ui/format/photo';
 import { AppShell } from '@/shared/ui/components/app-shell';
 import { LoadStatus } from '@/shared/ui/components/load-status';
 import { OverlineLabel } from '@/shared/ui/components/overline-label';
@@ -55,7 +56,7 @@ export function GalleryScreen() {
     <AppShell route="gallery">
       <ScreenHeader
         title={`Galerie de ${activeChild.firstName}`}
-        subtitle={`${photoCount} photo${photoCount > 1 ? 's' : ''} gardée${photoCount > 1 ? 's' : ''}`}
+        subtitle={photoCountLabel(photoCount)}
       />
 
       {monthLabel && <OverlineLabel style={styles.monthLabel}>{monthLabel}</OverlineLabel>}

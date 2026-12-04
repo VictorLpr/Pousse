@@ -7,6 +7,7 @@ import { AppShell } from '@/shared/ui/components/app-shell';
 import { Divider } from '@/shared/ui/components/divider';
 import { EmotionIcon } from '@/modules/journal/ui/components/emotion-icon';
 import { emotionLabel } from '@/modules/journal/ui/format/emotion';
+import { memoryCountLabel } from '@/modules/journal/ui/format/journal-entry';
 import { useEmotions } from '@/modules/journal/ui/hooks/use-emotions';
 import { LoadStatus } from '@/shared/ui/components/load-status';
 import { OverlineLabel } from '@/shared/ui/components/overline-label';
@@ -39,11 +40,7 @@ export function JournalScreen() {
     <AppShell route="journal">
       <ScreenHeader
         title={`Le journal de ${activeChild.firstName}`}
-        subtitle={
-          state.status === 'ready'
-            ? `${entries.length} souvenir${entries.length > 1 ? 's' : ''} gardé${entries.length > 1 ? 's' : ''}`
-            : undefined
-        }
+        subtitle={state.status === 'ready' ? memoryCountLabel(entries.length) : undefined}
       />
 
       <OverlineLabel style={styles.sectionLabel}>Cette semaine</OverlineLabel>
