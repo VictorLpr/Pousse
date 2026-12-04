@@ -11,6 +11,8 @@ interface SettingsRowProps {
   /** Element shown on the right (switch…); chevron by default. */
   trailing?: ReactNode;
   onPress?(): void;
+  /** Defaults to the title; name who the action is for when the title doesn't. */
+  accessibilityLabel?: string;
   accessibilityHint?: string;
 }
 
@@ -21,6 +23,7 @@ export function SettingsRow({
   subtitle,
   trailing,
   onPress,
+  accessibilityLabel = title,
   accessibilityHint,
 }: SettingsRowProps) {
   const content = (
@@ -41,7 +44,7 @@ export function SettingsRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={title}
+      accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}

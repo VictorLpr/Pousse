@@ -1,4 +1,4 @@
-import type { Child, NewChild } from '@/modules/auth/domain/entities/child';
+import type { Child, ChildProfileChanges, NewChild } from '@/modules/auth/domain/entities/child';
 import type { ConsentGrant } from '@/modules/auth/domain/entities/consent';
 import type { ChildRepository } from '@/modules/auth/domain/ports/child-repository';
 import { isUnknownChild, toChildError } from '@/modules/auth/infrastructure/http/child-api-error';
@@ -7,6 +7,7 @@ import {
   toCreateChildBody,
   toUpdateChildBody,
   type ChildDto,
+  type UpdateChildBody,
 } from '@/modules/auth/infrastructure/http/child-dto';
 import type { HttpClient } from '@/shared/infrastructure/http/http-client';
 
@@ -39,6 +40,15 @@ export class HttpChildRepository implements ChildRepository {
       return toChild(
         await this.http.post<ChildDto>('/children', toCreateChildBody(child, consent)),
       );
+    } catch (error) {
+      throw toChildError(error);
+    }
+  }
+
+  async update(id: string, changes: ChildProfileChanges): Promise<Child> {
+    const body: UpdateChildBody = changes;
+    try {
+      return toChild(await this.http.patch<ChildDto>(childPath(id), body));
     } catch (error) {
       throw toChildError(error);
     }

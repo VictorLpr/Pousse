@@ -8,8 +8,10 @@ import type {
   EntryResponse,
   StreakResponse,
   UpdateEntryInput,
+  WeekResponse,
 } from '#/modules/journal/entry-schemas.js';
-import { countEveningStreak, daysBetween } from '#/modules/journal/streak.js';
+import { countEveningStreak } from '#/modules/journal/streak.js';
+import { addDays, daysBetween, mondayOf } from '#/shared/dates/days.js';
 import { AppError, ConflictError, NotFoundError, ValidationError } from '#/shared/errors/index.js';
 
 /** How long an entry stays editable after it was written (ADR-0005). */
@@ -146,6 +148,18 @@ export function createEntryService(
     async list(parentId: string, childId: string): Promise<EntryResponse[]> {
       await children.get(parentId, childId);
       return (await entries.listByChild(childId)).map(toResponse);
+    },
+
+    /** The ISO week `day` falls in: at most seven entries, so no pagination. */
+    async week(parentId: string, childId: string, day: string): Promise<WeekResponse> {
+      await children.get(parentId, childId);
+      const weekStart = mondayOf(day);
+      const weekEntries = await entries.listBetween(childId, weekStart, addDays(weekStart, 6));
+      return {
+        weekStart,
+        entries: weekEntries.map(toResponse),
+        hasEarlier: await entries.hasEntryBefore(childId, weekStart),
+      };
     },
 
     async update(parentId: string, id: string, input: UpdateEntryInput): Promise<EntryResponse> {

@@ -18,6 +18,7 @@ import { RestoreSession } from '@/modules/auth/application/use-cases/restore-ses
 import { SetEveningReminder } from '@/modules/auth/application/use-cases/set-evening-reminder';
 import { SignInParent } from '@/modules/auth/application/use-cases/sign-in-parent';
 import { SignOutParent } from '@/modules/auth/application/use-cases/sign-out-parent';
+import { UpdateChildProfile } from '@/modules/auth/application/use-cases/update-child-profile';
 import { UpdateParentName } from '@/modules/auth/application/use-cases/update-parent-name';
 import { BetterAuthGateway } from '@/modules/auth/infrastructure/http/better-auth-gateway';
 import { createAuthClientSetup } from '@/modules/auth/infrastructure/http/auth-client-setup';
@@ -80,6 +81,7 @@ export interface AppServices {
   readonly restoreActiveChild: RestoreActiveChild;
   readonly rememberActiveChild: RememberActiveChild;
   readonly forgetActiveChild: ForgetActiveChild;
+  readonly updateChildProfile: UpdateChildProfile;
   readonly completeEveningRitual: CompleteEveningRitual;
   readonly getJournalEntries: GetJournalEntries;
   readonly getEveningStreak: GetEveningStreak;
@@ -239,6 +241,7 @@ export function createAppServices(): AppServices {
     restoreActiveChild: new RestoreActiveChild(childRepository, activeChildPreference),
     rememberActiveChild: new RememberActiveChild(activeChildPreference),
     forgetActiveChild: new ForgetActiveChild(activeChildPreference),
+    updateChildProfile: new UpdateChildProfile(childRepository),
     completeEveningRitual: new CompleteEveningRitual(journalRepository),
     getJournalEntries: new GetJournalEntries(journalRepository),
     getEveningStreak: new GetEveningStreak(journalRepository),

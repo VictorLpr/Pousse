@@ -7,19 +7,17 @@ import { AppShell } from '@/shared/ui/components/app-shell';
 import { Divider } from '@/shared/ui/components/divider';
 import { EmotionIcon } from '@/modules/journal/ui/components/emotion-icon';
 import { emotionLabel } from '@/modules/journal/ui/format/emotion';
+import { memoryCountLabel } from '@/modules/journal/ui/format/journal-entry';
 import { useEmotions } from '@/modules/journal/ui/hooks/use-emotions';
 import { LoadStatus } from '@/shared/ui/components/load-status';
 import { OverlineLabel } from '@/shared/ui/components/overline-label';
 import { ScreenContainer } from '@/shared/ui/components/screen-container';
 import { ScreenHeader } from '@/shared/ui/components/screen-header';
 import { formatFullDate } from '@/shared/ui/format/date';
+import { capitalize } from '@/shared/ui/format/text';
 import { useActiveChild } from '@/modules/auth/ui/state/active-child-context';
 import { useAsyncData } from '@/shared/ui/hooks/use-async-data';
 import { colors, fonts } from '@/shared/ui/theme';
-
-function capitalize(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
 
 export function JournalScreen() {
   const services = useServices();
@@ -42,11 +40,7 @@ export function JournalScreen() {
     <AppShell route="journal">
       <ScreenHeader
         title={`Le journal de ${activeChild.firstName}`}
-        subtitle={
-          state.status === 'ready'
-            ? `${entries.length} souvenir${entries.length > 1 ? 's' : ''} gardé${entries.length > 1 ? 's' : ''}`
-            : undefined
-        }
+        subtitle={state.status === 'ready' ? memoryCountLabel(entries.length) : undefined}
       />
 
       <OverlineLabel style={styles.sectionLabel}>Cette semaine</OverlineLabel>
