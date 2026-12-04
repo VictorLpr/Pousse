@@ -12,12 +12,14 @@ import {
   streakQuery,
   streakResponse,
   updateEntryBody,
+  weekQuery,
+  weekResponse,
 } from '#/modules/journal/entry-schemas.js';
 import type { EntryService } from '#/modules/journal/entry-service.js';
 import { errorResponse } from '#/shared/errors/error-handler.js';
 
 /**
- * Journal entry and streak routes, every one reserved to the signed-in
+ * Journal entry, week and streak routes, every one reserved to the signed-in
  * parent: the calling plugin registers the `requireParent` hook. A child of
  * another parent answers 404 `CHILD_NOT_FOUND`, an entry of another parent
  * 404 `ENTRY_NOT_FOUND`.
@@ -58,6 +60,22 @@ export function registerEntryRoutes(app: FastifyInstance, entries: EntryService)
       },
     },
     async (request) => entries.list(parentIdOf(request), request.query.childId),
+  );
+
+  routes.get(
+    '/week',
+    {
+      schema: {
+        querystring: weekQuery,
+        response: {
+          200: weekResponse,
+          400: errorResponse,
+          401: errorResponse,
+          404: errorResponse,
+        },
+      },
+    },
+    async (request) => entries.week(parentIdOf(request), request.query.childId, request.query.day),
   );
 
   routes.patch(
