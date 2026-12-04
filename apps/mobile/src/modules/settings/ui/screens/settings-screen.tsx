@@ -5,6 +5,7 @@ import {
   Image as ImageIcon,
   Lock,
   LogOut,
+  Pencil,
   Users,
 } from 'lucide-react-native';
 import { useState } from 'react';
@@ -12,12 +13,12 @@ import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { useServices } from '@/di/services-provider';
 import { AppShell } from '@/shared/ui/components/app-shell';
-import { Avatar } from '@/shared/ui/components/avatar';
 import { Divider } from '@/shared/ui/components/divider';
 import { ScreenContainer } from '@/shared/ui/components/screen-container';
 import { ScreenHeader } from '@/shared/ui/components/screen-header';
 import { SettingsRow } from '@/shared/ui/components/settings-row';
-import { ageRangeWithYears, childInitial, reminderLabel } from '@/modules/auth/ui/format/child';
+import { ChildAvatar } from '@/modules/auth/ui/components/child-avatar';
+import { ageRangeWithYears, reminderLabel } from '@/modules/auth/ui/format/child';
 import { useActiveChild } from '@/modules/auth/ui/state/active-child-context';
 import { useSession } from '@/modules/auth/ui/state/session-context';
 import { useRitualDraft } from '@/modules/journal/ui/state/ritual-draft-context';
@@ -69,7 +70,7 @@ export function SettingsScreen() {
       <ScreenHeader title="Préférences" />
 
       <View style={styles.profileRow}>
-        <Avatar initial={childInitial(activeChild.firstName)} size={56} />
+        <ChildAvatar child={activeChild} size={56} />
         <View style={styles.profileTexts}>
           <Text style={styles.profileName}>{activeChild.firstName}</Text>
           <Text style={styles.profileAge}>{ageRangeWithYears(activeChild.ageRange)}</Text>
@@ -88,6 +89,14 @@ export function SettingsScreen() {
 
       <Divider variant="sprout" spacing={24} />
 
+      <SettingsRow
+        icon={<Pencil size={20} color={colors.ink} strokeWidth={1.9} />}
+        title="Modifier le profil"
+        subtitle="Prénom, date de naissance, avatar"
+        accessibilityHint={`Ouvre le profil de ${activeChild.firstName}`}
+        onPress={() => router.push(`/children/${activeChild.id}/edit`)}
+      />
+      <Divider />
       <SettingsRow
         icon={<Bell size={20} color={colors.ink} strokeWidth={1.9} />}
         title="Rappel du soir"

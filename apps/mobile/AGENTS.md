@@ -222,6 +222,11 @@ module's entities goes in that module's `ui/components/`. Style with `StyleSheet
 - Multi-step flows keep their draft in a context (`useRitualDraft()`), reset it when the
   flow starts, and persist through a use case only at the final step.
 - After a use case mutates the active child, refresh the context (`adoptChild(result)`).
+- A profile is corrected with `UpdateChildProfile` (`/children/<id>/edit`, reached from the
+  preferences and the household list): it sends only the fields that changed through
+  `ChildRepository.update` (`PATCH /children/:id`) and returns the child as the backend
+  reads it back, age range recomputed. Avatars are built-in codes (`CHILD_AVATARS`) drawn
+  by `ChildAvatar`; a code the app doesn't know shows the initial.
 - In-memory data resets on full reload — expected until the API lands; don't "fix" it with
   ad-hoc persistence.
 
