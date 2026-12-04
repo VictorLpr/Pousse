@@ -39,6 +39,10 @@ import { InMemoryEmotionCatalog } from '@/modules/journal/infrastructure/persist
 import { InMemoryJournalEntryRepository } from '@/modules/journal/infrastructure/persistence/in-memory/in-memory-journal-entry-repository';
 import { PlaceholderPhotoPicker } from '@/modules/journal/infrastructure/device/placeholder-photo-picker';
 import { InMemoryParentAccountRepository } from '@/modules/auth/infrastructure/persistence/in-memory/in-memory-parent-account-repository';
+import type { BadgeRepository } from '@/modules/challenges/domain/ports/badge-repository';
+import type { ChildChallengeRepository } from '@/modules/challenges/domain/ports/child-challenge-repository';
+import { HttpBadgeRepository } from '@/modules/challenges/infrastructure/http/http-badge-repository';
+import { HttpChildChallengeRepository } from '@/modules/challenges/infrastructure/http/http-child-challenge-repository';
 import { InMemoryBadgeRepository } from '@/modules/challenges/infrastructure/persistence/in-memory/in-memory-badge-repository';
 import { InMemoryChildChallengeRepository } from '@/modules/challenges/infrastructure/persistence/in-memory/in-memory-child-challenge-repository';
 import {
@@ -139,12 +143,62 @@ function createChildAdapters(
   };
 }
 
+interface JournalAndChallengeAdapters {
+  readonly journal: JournalEntryRepository;
+  readonly emotions: EmotionCatalog;
+  readonly badges: BadgeRepository;
+  readonly challenges: ChildChallengeRepository;
+}
+
 /**
- * Composition root: wires use cases to their adapters. Auth, children,
- * consent, the journal and the emotion catalog go to the API (`connectToApi`)
- * unless the fake backend is on; the other in-memory adapters still act as a
- * fake backend: like the API, they generate ids and timestamps. Switching to
- * the API only changes the adapters.
+ * The API awards badges on its own after an entry or a completed challenge.
+ * The fake backend shares one badge repository between the journal and the
+ * challenges to do the same.
+ */
+function createJournalAndChallengeAdapters(
+  api: ApiConnection | null,
+  children: ChildRepository,
+  idGenerator: SequentialIdGenerator,
+  clock: SystemClock,
+): JournalAndChallengeAdapters {
+  if (api) {
+    return {
+      journal: new HttpJournalEntryRepository(api.http),
+      emotions: new HttpEmotionCatalog(api.http),
+      badges: new HttpBadgeRepository(api.http),
+      challenges: new HttpChildChallengeRepository(api.http),
+    };
+  }
+  const childExists = async (childId: string) => (await children.findById(childId)) !== null;
+  const badges = new InMemoryBadgeRepository(seedBadgeCatalog, seedBadgeAwards, childExists, clock);
+  return {
+    journal: new InMemoryJournalEntryRepository(
+      seedJournalEntries,
+      seedEmotions,
+      childExists,
+      (childId, streak) => badges.awardForEvening(childId, { streak }),
+      idGenerator,
+      clock,
+    ),
+    emotions: new InMemoryEmotionCatalog(seedEmotions),
+    badges,
+    challenges: new InMemoryChildChallengeRepository(
+      seedChallengeCatalog,
+      seedChildChallenges,
+      async (childId) => (await children.findById(childId))?.ageRange ?? null,
+      badges,
+      idGenerator,
+      clock,
+    ),
+  };
+}
+
+/**
+ * Composition root: wires use cases to their adapters. Every port goes to
+ * the API (`connectToApi`) unless the fake backend is on; then the in-memory
+ * adapters act as the backend: like the API, they generate ids and
+ * timestamps and award badges. Switching to the API only changes the
+ * adapters.
  */
 export function createAppServices(): AppServices {
   const idGenerator = new SequentialIdGenerator('pousse');
@@ -156,36 +210,12 @@ export function createAppServices(): AppServices {
     : new InMemoryAuthGateway(new InMemoryParentAccountRepository(seedParentAccounts), idGenerator);
   // No use case reads the consent yet: the child profile screens will.
   const { children: childRepository } = createChildAdapters(api, idGenerator, clock);
-  const childExists = async (childId: string) => (await childRepository.findById(childId)) !== null;
-  // Badges and challenges stay on the fake backend until their HTTP adapters
-  // land ([MOB-5]); against the API, the journal's badges come from the API.
-  const badgeRepository = new InMemoryBadgeRepository(
-    seedBadgeCatalog,
-    seedBadgeAwards,
-    childExists,
-    clock,
-  );
-  const journalRepository: JournalEntryRepository = api
-    ? new HttpJournalEntryRepository(api.http)
-    : new InMemoryJournalEntryRepository(
-        seedJournalEntries,
-        seedEmotions,
-        childExists,
-        (childId, streak) => badgeRepository.awardForEvening(childId, { streak }),
-        idGenerator,
-        clock,
-      );
-  const emotionCatalog: EmotionCatalog = api
-    ? new HttpEmotionCatalog(api.http)
-    : new InMemoryEmotionCatalog(seedEmotions);
-  const challengeRepository = new InMemoryChildChallengeRepository(
-    seedChallengeCatalog,
-    seedChildChallenges,
-    async (childId) => (await childRepository.findById(childId))?.ageRange ?? null,
-    badgeRepository,
-    idGenerator,
-    clock,
-  );
+  const {
+    journal: journalRepository,
+    emotions: emotionCatalog,
+    badges: badgeRepository,
+    challenges: challengeRepository,
+  } = createJournalAndChallengeAdapters(api, childRepository, idGenerator, clock);
 
   return {
     hasDemoAccounts: USES_FAKE_BACKEND,
