@@ -2,6 +2,7 @@ import { Redirect, useRouter } from 'expo-router';
 import { Sprout } from 'lucide-react-native';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { useActiveChild } from '@/modules/auth/ui/state/active-child-context';
 import { useSession } from '@/modules/auth/ui/state/session-context';
 import { AppButton } from '@/shared/ui/components/app-button';
 import { ScreenContainer } from '@/shared/ui/components/screen-container';
@@ -10,10 +11,18 @@ import { colors, fonts } from '@/shared/ui/theme';
 export function WelcomeScreen() {
   const router = useRouter();
   const { account } = useSession();
+  const { activeChild, isLoading } = useActiveChild();
 
-  // A session restored at launch skips the welcome page, as a sign-in does.
+  // A session restored at launch skips the welcome page, as a sign-in does,
+  // and reopens on the child the device remembers.
+  if (account && !account.lastName) {
+    return <Redirect href="/onboarding/household" />;
+  }
+  if (account && isLoading) {
+    return <ScreenContainer scrollable={false}>{null}</ScreenContainer>;
+  }
   if (account) {
-    return <Redirect href={account.lastName ? '/household' : '/onboarding/household'} />;
+    return <Redirect href={activeChild ? '/home' : '/household'} />;
   }
 
   return (

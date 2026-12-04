@@ -2,6 +2,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -10,10 +11,14 @@ import {
 
 import type { Child } from '@/modules/auth/domain/entities/child';
 import { useServices } from '@/di/services-provider';
+import { useSession } from '@/modules/auth/ui/state/session-context';
 
 interface ActiveChildContextValue {
   readonly activeChild: Child | null;
-  /** True while `selectChild` fetches the child; screens wait instead of redirecting. */
+  /**
+   * True while the child the device remembers is restored after sign-in, and
+   * while `selectChild` fetches a child; screens wait instead of redirecting.
+   */
   readonly isLoading: boolean;
   /** Fetches the child and makes it active; rejects when it can't be loaded. */
   selectChild(childId: string): Promise<void>;
@@ -24,6 +29,7 @@ interface ActiveChildContextValue {
    * list stays reachable to switch or add one.
    */
   adoptOnlyChild(children: readonly Child[]): boolean;
+  /** On sign-out: the device forgets the child too. */
   clearActiveChild(): void;
 }
 
@@ -31,20 +37,52 @@ const ActiveChildContext = createContext<ActiveChildContextValue | null>(null);
 
 export function ActiveChildProvider({ children }: PropsWithChildren) {
   const services = useServices();
+  const { account } = useSession();
+  const accountId = account?.id ?? null;
   const [activeChild, setActiveChild] = useState<Child | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isSelecting, setIsSelecting] = useState(false);
+  // The account whose remembered child was looked up. Derived on render, so
+  // the very first render after the session is restored already waits.
+  const [restoredFor, setRestoredFor] = useState<string | null>(null);
+  const isLoading = isSelecting || (accountId !== null && restoredFor !== accountId);
   // Only the latest selection lands: an older answer arriving late is dropped.
   const latestSelection = useRef(0);
+
+  useEffect(() => {
+    if (!accountId) {
+      return;
+    }
+    const selection = ++latestSelection.current;
+    let cancelled = false;
+    services.restoreActiveChild
+      .execute(accountId)
+      // An unreachable server restores nothing: the household list is where
+      // the parent picks a child again.
+      .catch(() => null)
+      .then((child) => {
+        if (cancelled) {
+          return;
+        }
+        if (child && selection === latestSelection.current) {
+          setActiveChild(child);
+        }
+        setRestoredFor(accountId);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [services, accountId]);
 
   const selectChild = useCallback(
     async (childId: string) => {
       const selection = ++latestSelection.current;
       const isLatest = () => selection === latestSelection.current;
-      setIsLoading(true);
+      setIsSelecting(true);
       try {
         const child = await services.getChild.execute(childId);
         if (isLatest()) {
           setActiveChild(child);
+          void services.rememberActiveChild.execute(child.id);
         }
       } catch (error) {
         if (isLatest()) {
@@ -52,18 +90,22 @@ export function ActiveChildProvider({ children }: PropsWithChildren) {
         }
       } finally {
         if (isLatest()) {
-          setIsLoading(false);
+          setIsSelecting(false);
         }
       }
     },
     [services],
   );
 
-  const adoptChild = useCallback((child: Child) => {
-    latestSelection.current += 1;
-    setIsLoading(false);
-    setActiveChild(child);
-  }, []);
+  const adoptChild = useCallback(
+    (child: Child) => {
+      latestSelection.current += 1;
+      setIsSelecting(false);
+      setActiveChild(child);
+      void services.rememberActiveChild.execute(child.id);
+    },
+    [services],
+  );
 
   const adoptOnlyChild = useCallback(
     (children: readonly Child[]) => {
@@ -79,9 +121,12 @@ export function ActiveChildProvider({ children }: PropsWithChildren) {
 
   const clearActiveChild = useCallback(() => {
     latestSelection.current += 1;
-    setIsLoading(false);
+    setIsSelecting(false);
     setActiveChild(null);
-  }, []);
+    // The next sign-in, even of the same parent, looks the child up again.
+    setRestoredFor(null);
+    void services.forgetActiveChild.execute();
+  }, [services]);
 
   const value = useMemo(
     () => ({ activeChild, isLoading, selectChild, adoptChild, adoptOnlyChild, clearActiveChild }),
