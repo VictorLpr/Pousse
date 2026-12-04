@@ -1,4 +1,8 @@
-import { MAX_CHILD_AGE, MIN_CHILD_AGE } from '@/modules/auth/domain/entities/child';
+import {
+  MAX_CHILD_AGE,
+  MAX_FIRST_NAME_LENGTH,
+  MIN_CHILD_AGE,
+} from '@/modules/auth/domain/entities/child';
 import {
   MAX_PASSWORD_LENGTH,
   MIN_PASSWORD_LENGTH,
@@ -12,6 +16,7 @@ const AUTH_ERROR_COPY: Record<AuthErrorCode, string> = {
   USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: 'Un compte existe déjà avec cet email.',
   INVALID_EMAIL_OR_PASSWORD: 'Email ou mot de passe incorrect.',
   FIRST_NAME_REQUIRED: 'Le prénom est requis.',
+  FIRST_NAME_TOO_LONG: `Le prénom doit contenir au plus ${MAX_FIRST_NAME_LENGTH} caractères.`,
   BIRTH_DATE_INVALID: "Cette date de naissance n'existe pas.",
   CHILD_AGE_OUT_OF_RANGE: `Pousse accompagne les enfants de ${MIN_CHILD_AGE} à ${MAX_CHILD_AGE} ans : vérifie la date de naissance.`,
   GUARDIAN_ATTESTATION_REQUIRED:

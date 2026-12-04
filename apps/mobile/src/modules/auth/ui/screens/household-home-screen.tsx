@@ -1,15 +1,15 @@
 import { Redirect, useFocusEffect, useRouter } from 'expo-router';
-import { ChevronRight, Plus } from 'lucide-react-native';
+import { ChevronRight, Pencil, Plus } from 'lucide-react-native';
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { Child } from '@/modules/auth/domain/entities/child';
 import { useServices } from '@/di/services-provider';
-import { Avatar } from '@/shared/ui/components/avatar';
 import { Divider } from '@/shared/ui/components/divider';
 import { LoadStatus } from '@/shared/ui/components/load-status';
 import { ScreenContainer } from '@/shared/ui/components/screen-container';
-import { ageRangeWithYears, childInitial } from '@/modules/auth/ui/format/child';
+import { ChildAvatar } from '@/modules/auth/ui/components/child-avatar';
+import { ageRangeWithYears } from '@/modules/auth/ui/format/child';
 import { householdTitle } from '@/modules/auth/ui/format/household';
 import { streakLabel } from '@/modules/journal/ui/format/streak';
 import { useActiveChild } from '@/modules/auth/ui/state/active-child-context';
@@ -88,6 +88,7 @@ export function HouseholdHomeScreen() {
             isDisabled={isSelecting}
             isSelecting={selectedChildId === child.id}
             onPress={() => chooseChild(child)}
+            onEdit={() => router.push(`/children/${child.id}/edit`)}
           />
         </Fragment>
       ))}
@@ -126,34 +127,48 @@ interface ChildRowProps {
   /** This child is the one being opened. */
   isSelecting: boolean;
   onPress: () => void;
+  onEdit: () => void;
 }
 
 /** One child of the household, with the streak the journal computes. */
-function ChildRow({ child, isDisabled, isSelecting, onPress }: ChildRowProps) {
+function ChildRow({ child, isDisabled, isSelecting, onPress, onEdit }: ChildRowProps) {
   const streak = streakLabel(useEveningStreak(child.id));
   const details = [ageRangeWithYears(child.ageRange), streak].filter(Boolean).join(' · ');
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`Commencer la soirée avec ${child.firstName}, ${ageRangeWithYears(child.ageRange)}`}
-      accessibilityState={{ disabled: isDisabled }}
-      aria-busy={isSelecting}
-      disabled={isDisabled}
-      onPress={onPress}
-      style={({ pressed }) => [styles.childRow, pressed && !isDisabled && styles.pressed]}
-    >
-      <Avatar initial={childInitial(child.firstName)} size={56} />
-      <View style={styles.childTexts}>
-        <Text style={styles.childName}>{child.firstName}</Text>
-        <Text style={styles.childDetails}>{details}</Text>
-      </View>
-      {isSelecting ? (
-        <ActivityIndicator color={colors.moss} />
-      ) : (
-        <ChevronRight size={20} color={colors.overline} strokeWidth={2} />
-      )}
-    </Pressable>
+    <View style={styles.childRow}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Commencer la soirée avec ${child.firstName}, ${ageRangeWithYears(child.ageRange)}`}
+        accessibilityState={{ disabled: isDisabled }}
+        aria-busy={isSelecting}
+        disabled={isDisabled}
+        onPress={onPress}
+        style={({ pressed }) => [styles.childOpen, pressed && !isDisabled && styles.pressed]}
+      >
+        <ChildAvatar child={child} size={56} />
+        <View style={styles.childTexts}>
+          <Text style={styles.childName}>{child.firstName}</Text>
+          <Text style={styles.childDetails}>{details}</Text>
+        </View>
+        {isSelecting ? (
+          <ActivityIndicator color={colors.moss} />
+        ) : (
+          <ChevronRight size={20} color={colors.overline} strokeWidth={2} />
+        )}
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Modifier le profil de ${child.firstName}`}
+        accessibilityState={{ disabled: isDisabled }}
+        disabled={isDisabled}
+        onPress={onEdit}
+        hitSlop={8}
+        style={({ pressed }) => [styles.editButton, pressed && !isDisabled && styles.pressed]}
+      >
+        <Pencil size={18} color={colors.inkSoft} strokeWidth={1.9} />
+      </Pressable>
+    </View>
   );
 }
 
@@ -181,8 +196,17 @@ const styles = StyleSheet.create({
   childRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 12,
+  },
+  childOpen: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 16,
     paddingVertical: 16,
+  },
+  editButton: {
+    padding: 10,
   },
   pressed: {
     opacity: 0.6,

@@ -1,4 +1,4 @@
-import type { Child, NewChild } from '../entities/child';
+import type { Child, ChildProfileChanges, NewChild } from '../entities/child';
 import type { ConsentGrant } from '../entities/consent';
 
 export interface ChildRepository {
@@ -6,5 +6,7 @@ export interface ChildRepository {
   findById(id: string): Promise<Child | null>;
   /** The consent is recorded with the profile, in the same call. */
   create(child: NewChild, consent: ConsentGrant): Promise<Child>;
+  /** Returns the profile as the backend reads it back, age range recomputed. */
+  update(id: string, changes: ChildProfileChanges): Promise<Child>;
   save(child: Child): Promise<void>;
 }

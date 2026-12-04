@@ -11,8 +11,9 @@ export { RestoreSession } from '@/modules/auth/application/use-cases/restore-ses
 export { SetEveningReminder } from '@/modules/auth/application/use-cases/set-evening-reminder';
 export { SignInParent } from '@/modules/auth/application/use-cases/sign-in-parent';
 export { SignOutParent } from '@/modules/auth/application/use-cases/sign-out-parent';
+export { UpdateChildProfile } from '@/modules/auth/application/use-cases/update-child-profile';
 export { UpdateParentName } from '@/modules/auth/application/use-cases/update-parent-name';
-export type { Child, AgeRange } from '@/modules/auth/domain/entities/child';
+export type { Child, AgeRange, ChildProfile } from '@/modules/auth/domain/entities/child';
 export { PRIVACY_POLICY_VERSION } from '@/modules/auth/domain/entities/consent';
 export type { Consent, ConsentGrant } from '@/modules/auth/domain/entities/consent';
 export type {

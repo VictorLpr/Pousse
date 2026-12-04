@@ -1,7 +1,7 @@
 /**
  * Codes aligned with the API's error codes (BetterAuth's, `/children`'s)
  * where one exists, so the HTTP adapter can map responses onto the same
- * errors. `FIRST_NAME_REQUIRED`, `BIRTH_DATE_INVALID`,
+ * errors. `FIRST_NAME_REQUIRED`, `FIRST_NAME_TOO_LONG`, `BIRTH_DATE_INVALID`,
  * `GUARDIAN_ATTESTATION_REQUIRED` and `POLICY_VERSION_INVALID` are the
  * client's reading of the API's generic `VALIDATION_FAILED`.
  */
@@ -12,6 +12,7 @@ export type AuthErrorCode =
   | 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL'
   | 'INVALID_EMAIL_OR_PASSWORD'
   | 'FIRST_NAME_REQUIRED'
+  | 'FIRST_NAME_TOO_LONG'
   | 'BIRTH_DATE_INVALID'
   | 'CHILD_AGE_OUT_OF_RANGE'
   | 'GUARDIAN_ATTESTATION_REQUIRED'
