@@ -28,7 +28,12 @@ export function Avatar({
       style={[styles.circle, { width: size, height: size }]}
     >
       <SketchShape shape="circle" fill={backgroundColor} stroke={colors.ink} strokeWidth={1.6} />
-      {icon ?? <Text style={[styles.initial, { fontSize: size * 0.52 }]}>{initial}</Text>}
+      {icon ? (
+        // Its own view keeps an SVG icon above the sketched circle.
+        <View>{icon}</View>
+      ) : (
+        <Text style={[styles.initial, { fontSize: size * 0.52 }]}>{initial}</Text>
+      )}
     </View>
   );
 }
