@@ -678,6 +678,7 @@ describe('journal routes', () => {
     it.each<{ case: string; query: Record<string, string> }>([
       { case: 'without a day', query: {} },
       { case: 'with a day that is not a date', query: { day: '2026-11-31' } },
+      { case: 'with a day whose week leaves year 9999', query: { day: '9999-12-31' } },
     ])('answers 400 VALIDATION_FAILED $case', async ({ query }) => {
       const { parent, child } = await parentWithChild();
 

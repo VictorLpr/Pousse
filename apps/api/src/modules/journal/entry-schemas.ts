@@ -60,8 +60,17 @@ export const entriesQuery = z.object({ childId: z.uuid() });
 
 export const streakQuery = z.object({ childId: z.uuid(), today: localDate });
 
-/** Any day of the ISO week to read: past weeks are browsed, so it needn't be near today. */
-export const weekQuery = z.object({ childId: z.uuid(), day: localDate });
+/**
+ * Any day of the ISO week to read: past weeks are browsed, so it needn't be
+ * near today. Kept within years 0001–9998 so the week's Monday and Sunday
+ * stay four-digit dates the database takes.
+ */
+export const weekQuery = z.object({
+  childId: z.uuid(),
+  day: localDate.refine((day) => day >= '0001-01-01' && day < '9999-01-01', {
+    error: 'Day out of the supported range',
+  }),
+});
 
 /**
  * A journal entry as the API returns it: the emotion by code, the photo's
