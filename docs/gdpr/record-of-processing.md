@@ -70,7 +70,10 @@ Access, portability and erasure are exercised in the app (Preferences).
 Erasure is there: the parent confirms twice (a warning that it is
 irreversible, then the child's first name typed), `DELETE /children/:id`
 deletes the `child` row and the cascade removes the rest; photo files live on
-the device, so the app erases the child's `photos/<childId>/` folder there.
+the device, so the app erases the child's `photos/<childId>/` folder there,
+through the `ChildPhotoFiles` port. While photos are placeholders, no file is
+written on the device and that adapter has nothing to erase; it erases the
+folder once local photo storage lands.
 Access and portability come with the backlog ticket « Export des données
 enfant »; until then the privacy screen tells the parent they are coming.
 

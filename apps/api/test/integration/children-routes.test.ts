@@ -567,8 +567,10 @@ describe('children routes', () => {
       await fillChildData(parent, kept.id);
       const before = await rowsOf(kept.id);
 
-      await deleteChild(parent, erased.id);
+      const response = await deleteChild(parent, erased.id);
 
+      expect(response.statusCode).toBe(204);
+      expect((await rowsOf(erased.id)).child).toBe(0);
       expect(await rowsOf(kept.id)).toEqual(before);
     });
 
