@@ -50,7 +50,9 @@ export const childExportResponse = z.object({
       weekStart: z.iso.date(),
       title: z.string(),
       category: z.enum(challengeCategory.enumValues),
-      status: z.enum(['proposed', 'chosen', 'completed', 'expired']),
+      // `abandoned` exists in the database though no route leads to it: kept
+      // so that such a row can't break the export.
+      status: z.enum(['proposed', 'chosen', 'completed', 'expired', 'abandoned']),
       chosenAt: z.iso.datetime().nullable(),
       completedAt: z.iso.datetime().nullable(),
     }),

@@ -28,7 +28,7 @@ export const EXPORT_MIME_TYPE = 'application/json';
 export function exportFileName(firstName: string, exportedAt: Date): string {
   const slug = firstName
     .normalize('NFD')
-    .replace(/\p{M}/gu, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');

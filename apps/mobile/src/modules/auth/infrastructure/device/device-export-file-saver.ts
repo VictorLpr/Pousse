@@ -2,6 +2,8 @@ import type { ExportFile } from '@/modules/auth/domain/entities/child-data-expor
 import { AuthError } from '@/modules/auth/domain/errors/auth-error';
 import type { ExportFileSaver } from '@/modules/auth/domain/ports/export-file-saver';
 
+const REVOKE_DELAY_MS = 30_000;
+
 /**
  * Web: the browser downloads the file through a temporary link. The static
  * render has no `document`, so there is nothing to download into.
@@ -21,8 +23,9 @@ export class DeviceExportFileSaver implements ExportFileSaver {
       link.click();
     } finally {
       link.remove();
-      // Revoked once the click has handed the file to the browser.
-      setTimeout(() => URL.revokeObjectURL(url), 0);
+      // Some browsers start the download after the click returns: the URL
+      // must outlive it.
+      setTimeout(() => URL.revokeObjectURL(url), REVOKE_DELAY_MS);
     }
   }
 }

@@ -5,6 +5,7 @@ import { createChildService } from '#/modules/auth/child-service.js';
 import { createConsentRepository } from '#/modules/auth/consent-repository.js';
 import {
   badgeAward,
+  challenge,
   child,
   childChallenge,
   consent,
@@ -14,6 +15,7 @@ import {
   session,
 } from '#/shared/db/schema.js';
 import { seedCatalogs } from '#/shared/db/seed-catalogs.js';
+import { addDays, mondayOf } from '#/shared/dates/days.js';
 import {
   birthDateForAge,
   insertChild,
@@ -755,6 +757,33 @@ describe('children routes', () => {
         challenges: [],
         badges: [],
       });
+    });
+
+    it('reads an earlier week left open as expired, without writing it', async () => {
+      await seedCatalogs(db());
+      const parent = await signUpParent(app());
+      const row = await insertChild(db(), parent.id);
+      const [catalogEntry] = await db().select({ id: challenge.id }).from(challenge).limit(1);
+      if (!catalogEntry) throw new Error('The catalog is empty');
+      const lastMonth = addDays(mondayOf(isoDate()), -28);
+      await db().insert(childChallenge).values({
+        childId: row.id,
+        challengeId: catalogEntry.id,
+        weekStart: lastMonth,
+        status: 'proposed',
+      });
+
+      const response = await exportChild(parent, row.id);
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({
+        challenges: [{ weekStart: lastMonth, status: 'expired' }],
+      });
+      const [stored] = await db()
+        .select({ status: childChallenge.status })
+        .from(childChallenge)
+        .where(eq(childChallenge.childId, row.id));
+      expect(stored?.status).toBe('proposed');
     });
 
     // Profiles created before consent was required have none.

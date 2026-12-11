@@ -10,7 +10,8 @@ import { AppError } from '#/shared/errors/index.js';
  * kept about a child. It only composes the services of the modules that own
  * each piece, never their repositories (ADR-0006); each of them checks that
  * the child belongs to the parent, the first call answering 404
- * `CHILD_NOT_FOUND` for another parent's child.
+ * `CHILD_NOT_FOUND` for another parent's child. The reads are separate, not
+ * one snapshot: a change made during the export may show in one list only.
  */
 export function createChildExportService(
   {
