@@ -3,6 +3,7 @@ import {
   boolean,
   check,
   date,
+  foreignKey,
   index,
   pgEnum,
   pgTable,
@@ -218,29 +219,45 @@ export const journalEntry = pgTable(
   },
   (table) => [
     unique('journal_entry_child_id_date_unique').on(table.childId, table.date),
+    // Target of the photo's composite foreign key: an entry's photo belongs to the entry's child.
+    unique('journal_entry_id_child_id_unique').on(table.id, table.childId),
     check('journal_entry_text_not_blank', sql`char_length(trim(${table.text})) > 0`),
   ],
 );
 
 /**
- * Marks that an entry has a photo. The picture itself never leaves the
- * device (ADR-0004): only its file name is kept, never an absolute path.
+ * A photo of the child's memories, shown in the gallery, possibly the photo
+ * of a journal entry (at most one per entry). The picture itself never
+ * leaves the device (ADR-0004): only its file name is kept, never an
+ * absolute path.
  */
 export const photo = pgTable(
   'photo',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    journalEntryId: uuid('journal_entry_id')
+    childId: uuid('child_id')
       .notNull()
-      .unique()
-      .references(() => journalEntry.id, { onDelete: 'cascade' }),
+      .references(() => child.id, { onDelete: 'cascade' }),
+    /** The entry the photo illustrates, if any; see the composite foreign key below. */
+    journalEntryId: uuid('journal_entry_id').unique(),
+    /** The family's local day the photo belongs to: the entry's day for an entry's photo. */
+    takenOn: date('taken_on').notNull(),
     fileName: varchar('file_name', { length: 255 }).notNull(),
     // The type mirrors `photo_mime_type_allowed` below.
     mimeType: varchar('mime_type', { length: 30 })
       .$type<'image/jpeg' | 'image/png' | 'image/webp'>()
       .notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
+    // An entry's photo belongs to that entry's child. Not checked when the
+    // photo has no entry (MATCH SIMPLE skips a row with a null column).
+    foreignKey({
+      name: 'photo_journal_entry_child_fk',
+      columns: [table.journalEntryId, table.childId],
+      foreignColumns: [journalEntry.id, journalEntry.childId],
+    }).onDelete('cascade'),
+    index('photo_child_id_taken_on_idx').on(table.childId, table.takenOn),
     check(
       'photo_mime_type_allowed',
       sql`${table.mimeType} in ('image/jpeg', 'image/png', 'image/webp')`,
@@ -407,6 +424,7 @@ export const relations = defineRelations(schema, (r) => ({
     challenges: r.many.childChallenge({ from: r.child.id, to: r.childChallenge.childId }),
     badgeAwards: r.many.badgeAward({ from: r.child.id, to: r.badgeAward.childId }),
     prideLetters: r.many.prideLetter({ from: r.child.id, to: r.prideLetter.childId }),
+    photos: r.many.photo({ from: r.child.id, to: r.photo.childId }),
   },
   consent: {
     child: r.one.child({ from: r.consent.childId, to: r.child.id }),
@@ -417,6 +435,7 @@ export const relations = defineRelations(schema, (r) => ({
     photo: r.one.photo({ from: r.journalEntry.id, to: r.photo.journalEntryId }),
   },
   photo: {
+    child: r.one.child({ from: r.photo.childId, to: r.child.id }),
     journalEntry: r.one.journalEntry({ from: r.photo.journalEntryId, to: r.journalEntry.id }),
   },
   childChallenge: {
