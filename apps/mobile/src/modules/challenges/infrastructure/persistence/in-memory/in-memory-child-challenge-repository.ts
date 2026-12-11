@@ -79,6 +79,18 @@ export class InMemoryChildChallengeRepository implements ChildChallengeRepositor
     return { weekStart, challenges };
   }
 
+  /**
+   * Adapter-only: every challenge offered to the child, newest week first,
+   * read as stored. On the API, the child data export reads them through the
+   * challenge service.
+   */
+  listByChild(childId: string): ChildChallenge[] {
+    return [...this.rowsById.values()]
+      .filter((row) => row.childId === childId)
+      .map(({ childChallenge }) => childChallenge)
+      .sort((a, b) => b.weekStart.localeCompare(a.weekStart));
+  }
+
   async choose(childChallengeId: string): Promise<ChildChallenge> {
     const { childId, childChallenge } = this.rowOf(childChallengeId);
     if (childChallenge.status !== 'proposed') {

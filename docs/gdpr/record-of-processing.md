@@ -39,7 +39,7 @@ Policy version in force: **1.0** (`PRIVACY_POLICY_VERSION`,
 | Parental consent proof         | date, policy version, guardian attestation                                                        | `consent`                        |
 | Evening ritual (journal)       | date, emotion, short text (≤ 500 characters)                                                      | `journal_entry`                  |
 | Photos of the child's memories | file name, type, day; the child's, possibly an entry's — the photo stays on the device (ADR-0004) | `photo`                          |
-| Weekly challenges and trophies | challenge drawn, chosen, completed; badges awarded                                                | `child_challenge`, `badge_award` |
+| Weekly challenges and badges   | challenge drawn, chosen, completed; badges awarded                                                | `child_challenge`, `badge_award` |
 
 Catalog tables (`emotion`, `challenge`, `badge`) hold no personal data.
 
@@ -74,8 +74,18 @@ the device, so the app erases the child's `photos/<childId>/` folder there,
 through the `ChildPhotoFiles` port. While photos are placeholders, no file is
 written on the device and that adapter has nothing to erase; it erases the
 folder once local photo storage lands.
-Access and portability come with the backlog ticket « Export des données
-enfant »; until then the privacy screen tells the parent they are coming.
+Access and portability are there too: « Exporter les données de <first
+name> » shows what the file holds, then `GET /children/:id/export` returns
+one JSON document (profile, consent date and policy version, journal entries
+with their emotion and text, photos by file name, day and linked entry,
+challenges, badges earned), without technical ids, which the PWA downloads
+as `pousse-<first name>-<YYYY-MM-DD>.json`. The photo files are listed, not
+included: they live on the device, and joining them waits for local photo
+storage. The native app can't export yet (it needs a share sheet).
+
+Saying where these actions are, and calling the badges « badges » rather
+than « trophées », changed the privacy screen's wording only, not what is
+collected, why, where or for how long: the policy version stayed 1.0.
 
 ## Changing the policy
 

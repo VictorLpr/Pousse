@@ -20,7 +20,7 @@ import { colors, fonts } from '@/shared/ui/theme';
 const ERASED_DATA = [
   'ses soirées et les mots de son journal',
   'ses photos, sur ce téléphone aussi',
-  'ses défis et ses trophées',
+  'ses défis et ses badges',
   "l'accord que vous avez donné à la création de son profil",
 ];
 

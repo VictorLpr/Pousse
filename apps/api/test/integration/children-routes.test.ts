@@ -5,6 +5,7 @@ import { createChildService } from '#/modules/auth/child-service.js';
 import { createConsentRepository } from '#/modules/auth/consent-repository.js';
 import {
   badgeAward,
+  challenge,
   child,
   childChallenge,
   consent,
@@ -14,6 +15,7 @@ import {
   session,
 } from '#/shared/db/schema.js';
 import { seedCatalogs } from '#/shared/db/seed-catalogs.js';
+import { addDays, mondayOf } from '#/shared/dates/days.js';
 import {
   birthDateForAge,
   insertChild,
@@ -602,6 +604,235 @@ describe('children routes', () => {
 
       expect(response.statusCode).toBe(400);
       expect(response.json()).toMatchObject({ code: 'VALIDATION_FAILED' });
+    });
+  });
+
+  describe('GET /children/:id/export', () => {
+    const ENTRY_PHOTO = { fileName: 'soiree-velo.jpg', mimeType: 'image/jpeg' } as const;
+    const GALLERY_PHOTO = { fileName: 'plage.png', mimeType: 'image/png' } as const;
+
+    function exportChild(parent: SignedInParent, id: string) {
+      return app().inject({
+        method: 'GET',
+        url: `/children/${id}/export`,
+        cookies: parent.cookies,
+      });
+    }
+
+    /** Sends one request on the parent's session and returns its JSON body. */
+    async function send<T>(
+      parent: SignedInParent,
+      request: { method: 'GET' | 'POST'; url: string; payload?: object; query?: object },
+    ): Promise<T> {
+      const response = await app().inject({
+        ...request,
+        query: request.query as Record<string, string> | undefined,
+        cookies: parent.cookies,
+      });
+      expect(response.statusCode).toBeLessThan(300);
+      return response.json<T>();
+    }
+
+    it('returns everything kept about the child, without any technical id', async () => {
+      await seedCatalogs(db());
+      const parent = await signUpParent(app());
+      const created = await createChild(parent, {
+        firstName: 'Léa',
+        birthDate: birthDateForAge(6),
+        avatar: 'fox',
+        reminderTime: '19:30',
+      });
+      const { id } = created.json<{ id: string }>();
+      const today = isoDate();
+      // An evening with its photo (which earns the first badge), a gallery
+      // photo, and the week's challenges, one of them chosen then completed.
+      await send(parent, {
+        method: 'POST',
+        url: '/journal/entries',
+        payload: {
+          childId: id,
+          emotionCode: 'proud',
+          text: 'Premier tour de vélo.',
+          date: today,
+          photo: ENTRY_PHOTO,
+        },
+      });
+      await send(parent, {
+        method: 'POST',
+        url: '/memories/photos',
+        payload: { childId: id, takenOn: today, ...GALLERY_PHOTO },
+      });
+      const week = await send<{ challenges: { id: string; challenge: { title: string } }[] }>(
+        parent,
+        { method: 'GET', url: '/challenges/week', query: { childId: id, today } },
+      );
+      const taken = week.challenges[0];
+      if (!taken) throw new Error('The week drew no challenge');
+      await send(parent, { method: 'POST', url: `/challenges/${taken.id}/choose` });
+      await send(parent, { method: 'POST', url: `/challenges/${taken.id}/complete` });
+      const [consentRow] = await db().select().from(consent).where(eq(consent.childId, id));
+
+      const response = await exportChild(parent, id);
+
+      expect(response.statusCode).toBe(200);
+      const body = response.json<Record<string, unknown>>();
+      expect(Object.keys(body).sort()).toEqual([
+        'badges',
+        'challenges',
+        'child',
+        'consent',
+        'exportedAt',
+        'journalEntries',
+        'photos',
+      ]);
+      expect(body).toMatchObject({
+        child: {
+          firstName: 'Léa',
+          birthDate: birthDateForAge(6),
+          avatar: 'fox',
+          reminderTime: '19:30',
+          reminderEnabled: true,
+        },
+        consent: { givenAt: consentRow?.givenAt.toISOString(), policyVersion: '1.0' },
+        journalEntries: [
+          {
+            date: today,
+            emotionCode: 'proud',
+            text: 'Premier tour de vélo.',
+            createdAt: expect.any(String),
+            photoFileName: ENTRY_PHOTO.fileName,
+          },
+        ],
+      });
+      expect(body.child).not.toHaveProperty('id');
+      expect(body.child).not.toHaveProperty('parentId');
+      expect(body.photos).toEqual(
+        expect.arrayContaining([
+          { ...ENTRY_PHOTO, takenOn: today, journalEntryDate: today },
+          { ...GALLERY_PHOTO, takenOn: today, journalEntryDate: null },
+        ]),
+      );
+      expect(body.photos).toHaveLength(2);
+      const challenges = body.challenges as { title: string; status: string }[];
+      expect(challenges).toHaveLength(week.challenges.length);
+      expect(challenges).toContainEqual(
+        expect.objectContaining({
+          title: taken.challenge.title,
+          status: 'completed',
+          chosenAt: expect.any(String),
+          completedAt: expect.any(String),
+        }),
+      );
+      expect(challenges.every((entry) => !('id' in entry))).toBe(true);
+      // Only the badges earned (the first evening, the first challenge, its
+      // category's), not the rest of the catalog.
+      const catalog = await send<{ code: string; awardedAt: string | null }[]>(parent, {
+        method: 'GET',
+        url: '/challenges/badges',
+        query: { childId: id },
+      });
+      const earned = catalog.filter(({ awardedAt }) => awardedAt !== null);
+      expect(earned.length).toBeLessThan(catalog.length);
+      expect(earned.map(({ code }) => code)).toEqual(
+        expect.arrayContaining(['first_evening', 'first_challenge']),
+      );
+      expect(body.badges).toEqual(earned);
+    });
+
+    it('exports a child without any evening, challenge nor badge', async () => {
+      await seedCatalogs(db());
+      const parent = await signUpParent(app());
+      const created = await createChild(parent, {
+        firstName: 'Noé',
+        birthDate: birthDateForAge(9),
+      });
+
+      const response = await exportChild(parent, created.json<{ id: string }>().id);
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({
+        child: { firstName: 'Noé' },
+        journalEntries: [],
+        photos: [],
+        challenges: [],
+        badges: [],
+      });
+    });
+
+    it('reads an earlier week left open as expired, without writing it', async () => {
+      await seedCatalogs(db());
+      const parent = await signUpParent(app());
+      const row = await insertChild(db(), parent.id);
+      const [catalogEntry] = await db().select({ id: challenge.id }).from(challenge).limit(1);
+      if (!catalogEntry) throw new Error('The catalog is empty');
+      const lastMonth = addDays(mondayOf(isoDate()), -28);
+      await db().insert(childChallenge).values({
+        childId: row.id,
+        challengeId: catalogEntry.id,
+        weekStart: lastMonth,
+        status: 'proposed',
+      });
+
+      const response = await exportChild(parent, row.id);
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({
+        challenges: [{ weekStart: lastMonth, status: 'expired' }],
+      });
+      const [stored] = await db()
+        .select({ status: childChallenge.status })
+        .from(childChallenge)
+        .where(eq(childChallenge.childId, row.id));
+      expect(stored?.status).toBe('proposed');
+    });
+
+    // Profiles created before consent was required have none.
+    it('exports a null consent for a child without one', async () => {
+      const parent = await signUpParent(app());
+      const row = await insertChild(db(), parent.id);
+
+      const response = await exportChild(parent, row.id);
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({ consent: null });
+    });
+
+    it("answers 404 CHILD_NOT_FOUND for another parent's child", async () => {
+      const parent = await signUpParent(app());
+      const other = await signUpParent(app());
+      const created = await createChild(other, {
+        firstName: 'Inès',
+        birthDate: birthDateForAge(6),
+      });
+
+      const response = await exportChild(parent, created.json<{ id: string }>().id);
+
+      expect(response.statusCode).toBe(404);
+      expect(response.json()).toMatchObject({ code: 'CHILD_NOT_FOUND' });
+    });
+
+    it('answers 404 CHILD_NOT_FOUND for an unknown child', async () => {
+      const parent = await signUpParent(app());
+
+      const response = await exportChild(parent, UNKNOWN_ID);
+
+      expect(response.statusCode).toBe(404);
+      expect(response.json()).toMatchObject({ code: 'CHILD_NOT_FOUND' });
+    });
+
+    it('answers 400 VALIDATION_FAILED to an id that is not a UUID', async () => {
+      const parent = await signUpParent(app());
+
+      const response = await exportChild(parent, 'not-a-uuid');
+
+      expect(response.statusCode).toBe(400);
+      expect(response.json()).toMatchObject({ code: 'VALIDATION_FAILED' });
+    });
+
+    it('answers 401 without a session', async () => {
+      const response = await app().inject({ method: 'GET', url: `/children/${UNKNOWN_ID}/export` });
+
+      expect(response.statusCode).toBe(401);
     });
   });
 

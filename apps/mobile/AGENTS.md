@@ -207,7 +207,9 @@ module's entities goes in that module's `ui/components/`. Style with `StyleSheet
   otherwise. A consent is never updated: `ConsentRepository` is read-only.
   The policy text lives in `modules/auth/ui/format/privacy-policy.ts` (route
   `/privacy`, readable signed out) and mirrors `docs/gdpr/record-of-processing.md`:
-  changing what it says means updating both and raising `PRIVACY_POLICY_VERSION`.
+  changing what it says means updating both, and a change of substance (what is
+  kept, why, where, for how long) also means raising `PRIVACY_POLICY_VERSION`
+  (the record's « Changing the policy »).
 - Passwords are stored in plain text in the in-memory adapter on purpose (front-only
   demo); hashing (scrypt, ADR-0003) is done by the API. Don't add crypto client-side.
 - Screens needing the active child use `useActiveChild()` and must handle **both** states:
@@ -243,6 +245,12 @@ module's entities goes in that module's `ui/components/`. Style with `StyleSheet
   `photos/<childId>/` (a no-op adapter while photos are placeholders). The use case returns
   the household's first remaining child; `replaceActiveChild` makes it active, or leaves none
   and the screen opens the household.
+- A child's data is exported with `ExportChildData` (`/children/<id>/export`, reached from
+  the preferences): the screen says what the file holds, then the backend's document
+  (`GET /children/:id/export`, port `ChildDataExportSource`) is saved by the
+  `ExportFileSaver` port as `pousse-<first name>-<day>.json` (`exportFileName`). The web
+  adapter downloads it; the `.native.ts` one rejects with `EXPORT_UNSUPPORTED` until
+  `expo-sharing` is added. The fake backend builds the same document from its stores.
 - In-memory data resets on full reload — expected until the API lands; don't "fix" it with
   ad-hoc persistence.
 

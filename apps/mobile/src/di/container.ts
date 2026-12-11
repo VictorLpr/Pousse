@@ -3,6 +3,7 @@ import { ChooseChallenge } from '@/modules/challenges/application/use-cases/choo
 import { CompleteChallenge } from '@/modules/challenges/application/use-cases/complete-challenge';
 import { CreateChildProfile } from '@/modules/auth/application/use-cases/create-child-profile';
 import { DeleteChildProfile } from '@/modules/auth/application/use-cases/delete-child-profile';
+import { ExportChildData } from '@/modules/auth/application/use-cases/export-child-data';
 import { ForgetActiveChild } from '@/modules/auth/application/use-cases/forget-active-child';
 import { GetChild } from '@/modules/auth/application/use-cases/get-child';
 import { GetEveningStreak } from '@/modules/journal/application/use-cases/get-evening-streak';
@@ -25,10 +26,13 @@ import { UpdateParentName } from '@/modules/auth/application/use-cases/update-pa
 import { BetterAuthGateway } from '@/modules/auth/infrastructure/http/better-auth-gateway';
 import { createAuthClientSetup } from '@/modules/auth/infrastructure/http/auth-client-setup';
 import { DeviceActiveChildPreference } from '@/modules/auth/infrastructure/device/device-active-child-preference';
+import { DeviceExportFileSaver } from '@/modules/auth/infrastructure/device/device-export-file-saver';
 import { PlaceholderChildPhotoFiles } from '@/modules/auth/infrastructure/device/placeholder-child-photo-files';
+import { HttpChildDataExportSource } from '@/modules/auth/infrastructure/http/http-child-data-export-source';
 import { HttpChildRepository } from '@/modules/auth/infrastructure/http/http-child-repository';
 import { HttpConsentRepository } from '@/modules/auth/infrastructure/http/http-consent-repository';
 import type { ParentAuthClient } from '@/modules/auth/infrastructure/http/parent-auth-client';
+import type { ChildDataExportSource } from '@/modules/auth/domain/ports/child-data-export-source';
 import type { ChildRepository } from '@/modules/auth/domain/ports/child-repository';
 import type { ConsentRepository } from '@/modules/auth/domain/ports/consent-repository';
 import { API_BASE_URL } from '@/shared/infrastructure/http/api-base-url';
@@ -41,6 +45,10 @@ import type { JournalEntryRepository } from '@/modules/journal/domain/ports/jour
 import { HttpEmotionCatalog } from '@/modules/journal/infrastructure/http/http-emotion-catalog';
 import { HttpJournalEntryRepository } from '@/modules/journal/infrastructure/http/http-journal-entry-repository';
 import { InMemoryAuthGateway } from '@/modules/auth/infrastructure/persistence/in-memory/in-memory-auth-gateway';
+import {
+  InMemoryChildDataExportSource,
+  type ChildDataRows,
+} from '@/modules/auth/infrastructure/persistence/in-memory/in-memory-child-data-export-source';
 import { InMemoryChildRepository } from '@/modules/auth/infrastructure/persistence/in-memory/in-memory-child-repository';
 import { InMemoryConsentRepository } from '@/modules/auth/infrastructure/persistence/in-memory/in-memory-consent-repository';
 import { InMemoryEmotionCatalog } from '@/modules/journal/infrastructure/persistence/in-memory/in-memory-emotion-catalog';
@@ -90,6 +98,7 @@ export interface AppServices {
   readonly forgetActiveChild: ForgetActiveChild;
   readonly updateChildProfile: UpdateChildProfile;
   readonly deleteChildProfile: DeleteChildProfile;
+  readonly exportChildData: ExportChildData;
   readonly completeEveningRitual: CompleteEveningRitual;
   readonly getJournalWeek: GetJournalWeek;
   readonly getPhotoMemories: GetPhotoMemories;
@@ -167,6 +176,8 @@ interface JournalAndChallengeAdapters {
   readonly photos: PhotoMemoryRepository;
   readonly badges: BadgeRepository;
   readonly challenges: ChildChallengeRepository;
+  /** On the fake backend, put together from these modules' stores, as the API does. */
+  readonly childDataExport: ChildDataExportSource;
 }
 
 /**
@@ -177,7 +188,7 @@ interface JournalAndChallengeAdapters {
  */
 function createJournalAndChallengeAdapters(
   api: ApiConnection | null,
-  children: ChildRepository,
+  { children, consents }: ChildAdapters,
   idGenerator: SequentialIdGenerator,
   clock: SystemClock,
 ): JournalAndChallengeAdapters {
@@ -188,38 +199,52 @@ function createJournalAndChallengeAdapters(
       photos: new HttpPhotoMemoryRepository(api.http),
       badges: new HttpBadgeRepository(api.http),
       challenges: new HttpChildChallengeRepository(api.http),
+      childDataExport: new HttpChildDataExportSource(api.http),
     };
   }
   const childExists = async (childId: string) => (await children.findById(childId)) !== null;
   const badges = new InMemoryBadgeRepository(seedBadgeCatalog, seedBadgeAwards, childExists, clock);
   const photos = new InMemoryPhotoMemoryRepository(seedPhotoMemories, childExists, idGenerator);
+  const journal = new InMemoryJournalEntryRepository(
+    seedJournalEntries,
+    seedEmotions,
+    childExists,
+    (childId, streak) => badges.awardForEvening(childId, { streak }),
+    (entry, photo) =>
+      photos.saveForEntry({
+        childId: entry.childId,
+        fileName: photo.fileName,
+        mimeType: photo.mimeType,
+        takenOn: entry.date,
+        journalEntryId: entry.id,
+        emotionCode: entry.emotionCode,
+      }),
+    idGenerator,
+    clock,
+  );
+  const challenges = new InMemoryChildChallengeRepository(
+    seedChallengeCatalog,
+    seedChildChallenges,
+    async (childId) => (await children.findById(childId))?.ageRange ?? null,
+    badges,
+    idGenerator,
+    clock,
+  );
   return {
-    journal: new InMemoryJournalEntryRepository(
-      seedJournalEntries,
-      seedEmotions,
-      childExists,
-      (childId, streak) => badges.awardForEvening(childId, { streak }),
-      (entry, photo) =>
-        photos.saveForEntry({
-          childId: entry.childId,
-          fileName: photo.fileName,
-          mimeType: photo.mimeType,
-          takenOn: entry.date,
-          journalEntryId: entry.id,
-          emotionCode: entry.emotionCode,
-        }),
-      idGenerator,
-      clock,
-    ),
+    journal,
     emotions: new InMemoryEmotionCatalog(seedEmotions),
     photos,
     badges,
-    challenges: new InMemoryChildChallengeRepository(
-      seedChallengeCatalog,
-      seedChildChallenges,
-      async (childId) => (await children.findById(childId))?.ageRange ?? null,
-      badges,
-      idGenerator,
+    challenges,
+    childDataExport: new InMemoryChildDataExportSource(
+      children,
+      consents,
+      async (childId): Promise<ChildDataRows> => ({
+        journalEntries: journal.listByChild(childId),
+        photos: await photos.findByChildId(childId),
+        challenges: challenges.listByChild(childId),
+        badges: await badges.findByChildId(childId),
+      }),
       clock,
     ),
   };
@@ -240,15 +265,16 @@ export function createAppServices(): AppServices {
   const authGateway: AuthGateway = api
     ? new BetterAuthGateway(api.authClient)
     : new InMemoryAuthGateway(new InMemoryParentAccountRepository(seedParentAccounts), idGenerator);
-  // No use case reads the consent yet: the child profile screens will.
-  const { children: childRepository } = createChildAdapters(api, idGenerator, clock);
+  const childAdapters = createChildAdapters(api, idGenerator, clock);
+  const childRepository = childAdapters.children;
   const {
     journal: journalRepository,
     emotions: emotionCatalog,
     photos: photoRepository,
     badges: badgeRepository,
     challenges: challengeRepository,
-  } = createJournalAndChallengeAdapters(api, childRepository, idGenerator, clock);
+    childDataExport: childDataExportSource,
+  } = createJournalAndChallengeAdapters(api, childAdapters, idGenerator, clock);
   // Device state, not backend data: the same adapter on the fake backend and the API.
   const activeChildPreference = new DeviceActiveChildPreference();
 
@@ -267,6 +293,7 @@ export function createAppServices(): AppServices {
     forgetActiveChild: new ForgetActiveChild(activeChildPreference),
     updateChildProfile: new UpdateChildProfile(childRepository),
     deleteChildProfile: new DeleteChildProfile(childRepository, new PlaceholderChildPhotoFiles()),
+    exportChildData: new ExportChildData(childDataExportSource, new DeviceExportFileSaver()),
     completeEveningRitual: new CompleteEveningRitual(journalRepository),
     getJournalWeek: new GetJournalWeek(journalRepository),
     getPhotoMemories: new GetPhotoMemories(photoRepository),

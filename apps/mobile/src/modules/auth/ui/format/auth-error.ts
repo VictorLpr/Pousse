@@ -22,6 +22,8 @@ const AUTH_ERROR_COPY: Record<AuthErrorCode, string> = {
   GUARDIAN_ATTESTATION_REQUIRED:
     'Coche la case pour confirmer que tu es son parent ou son représentant légal.',
   POLICY_VERSION_INVALID: 'Version de la politique de confidentialité invalide.',
+  EXPORT_UNSUPPORTED:
+    'Pour l’instant, l’export se fait depuis la version web de Pousse, dans votre navigateur.',
 };
 
 /** E.g. "Au moins 8 caractères", shown under the password field. */

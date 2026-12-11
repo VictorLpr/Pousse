@@ -8,6 +8,7 @@ import type {
   DrawableChallenge,
 } from '#/modules/challenges/challenge-repository.js';
 import type {
+  ChildChallengeHistoryResponse,
   ChildChallengeResponse,
   ChildChallengeStatus,
   CompleteChallengeResponse,
@@ -166,6 +167,27 @@ export function createChallengeService(
         rows = await challenges.listWeek(childId, weekStart);
       }
       return { weekStart, challenges: rows.map(toResponse) };
+    },
+
+    /**
+     * Every challenge the child was offered, newest week first. Nothing is
+     * written: a challenge of an earlier week (by the UTC date) left proposed
+     * or chosen reads as `expired`, as the next visit to the week would make it.
+     */
+    async history(parentId: string, childId: string): Promise<ChildChallengeHistoryResponse[]> {
+      await children.get(parentId, childId);
+      const currentWeek = mondayOf(now().toISOString().slice(0, 10));
+      return (await challenges.listByChild(childId)).map((row) => {
+        const response = toResponse(row);
+        const isStale =
+          row.weekStart < currentWeek &&
+          (response.status === 'proposed' || response.status === 'chosen');
+        return {
+          ...response,
+          status: isStale ? 'expired' : response.status,
+          weekStart: row.weekStart,
+        };
+      });
     },
 
     /** Takes a proposed challenge on; the choice is final. */

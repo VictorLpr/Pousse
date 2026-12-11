@@ -127,6 +127,14 @@ export class InMemoryJournalEntryRepository implements JournalEntryRepository {
     return streak;
   }
 
+  /**
+   * Adapter-only: every entry of the child, newest day first. On the API,
+   * the child data export reads them through the journal's entry service.
+   */
+  listByChild(childId: string): JournalEntry[] {
+    return this.entriesOf(childId).sort((a, b) => b.date.localeCompare(a.date));
+  }
+
   private keep(entry: JournalEntry): void {
     this.entriesById.set(entry.id, entry);
     if (entry.photo) {
