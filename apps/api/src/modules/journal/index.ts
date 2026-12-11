@@ -8,6 +8,7 @@ import { createEmotionService } from '#/modules/journal/emotion-service.js';
 import { createEntryRepository } from '#/modules/journal/entry-repository.js';
 import { registerEntryRoutes } from '#/modules/journal/entry-routes.js';
 import { createEntryService } from '#/modules/journal/entry-service.js';
+import type { PhotoService } from '#/modules/memories/index.js';
 import type { Db } from '#/shared/db/client.js';
 
 export interface JournalModuleOptions {
@@ -17,6 +18,8 @@ export interface JournalModuleOptions {
   readonly children: ChildService;
   /** The challenges module's badge service, to award the evening badges after an entry. */
   readonly badges: BadgeService;
+  /** The memories module's photo service, to attach the evening's photo to its entry. */
+  readonly photos: PhotoService;
 }
 
 /**
@@ -30,7 +33,7 @@ export interface JournalModuleOptions {
  */
 export async function journalModule(
   app: FastifyInstance,
-  { db, auth, children, badges }: JournalModuleOptions,
+  { db, auth, children, badges, photos }: JournalModuleOptions,
 ): Promise<void> {
   const emotions = createEmotionRepository(db);
   registerEmotionRoutes(app, createEmotionService(emotions));
@@ -40,6 +43,7 @@ export async function journalModule(
     emotions,
     children,
     badges,
+    photos,
   });
   await app.register(async (scope) => {
     scope.decorateRequest('parentId', undefined);

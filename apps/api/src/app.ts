@@ -5,7 +5,7 @@ import { authModule, createAuth, createChildService } from '#/modules/auth/index
 import { challengesModule, createBadgeService } from '#/modules/challenges/index.js';
 import { journalModule } from '#/modules/journal/index.js';
 import { lettersModule } from '#/modules/letters/index.js';
-import { memoriesModule } from '#/modules/memories/index.js';
+import { createPhotoService, memoriesModule } from '#/modules/memories/index.js';
 import type { Db } from '#/shared/db/client.js';
 import { registerErrorHandler } from '#/shared/errors/error-handler.js';
 import { registerHealthRoute } from '#/shared/health/health-route.js';
@@ -54,9 +54,12 @@ export function buildApp({
   // One badge service, owned by the challenges module: the journal calls it
   // after an entry, never the other way around.
   const badges = createBadgeService(db, { children });
-  app.register(journalModule, { prefix: '/journal', db, auth, children, badges });
+  // One photo service, owned by the memories module: the journal attaches the
+  // evening's photo through it, the gallery lists, adds and removes photos.
+  const photos = createPhotoService(db, { children });
+  app.register(journalModule, { prefix: '/journal', db, auth, children, badges, photos });
   app.register(challengesModule, { prefix: '/challenges', db, auth, children, badges });
-  app.register(memoriesModule, { prefix: '/memories' });
+  app.register(memoriesModule, { prefix: '/memories', auth, photos });
   app.register(lettersModule, { prefix: '/letters' });
 
   return app;
