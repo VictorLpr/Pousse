@@ -32,7 +32,9 @@ const photoColumns = {
 
 /**
  * Data access for `photo`: a child's photos, at most one per journal entry.
- * It reads the entry's emotion to show it in the gallery, never `child`:
+ * It reads the entry's emotion to show it in the gallery, in the same query
+ * (the journal attaches its photo through this module, so it can't be asked
+ * back without a cycle), and never writes the journal's tables nor reads `child`:
  * whether a child belongs to the parent is the auth module's service to
  * answer (ADR-0006).
  */
