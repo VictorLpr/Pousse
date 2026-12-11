@@ -3,10 +3,21 @@ import { eq } from 'drizzle-orm';
 
 import { createChildService } from '#/modules/auth/child-service.js';
 import { createConsentRepository } from '#/modules/auth/consent-repository.js';
-import { child, consent, session } from '#/shared/db/schema.js';
+import {
+  badgeAward,
+  child,
+  childChallenge,
+  consent,
+  journalEntry,
+  photo,
+  prideLetter,
+  session,
+} from '#/shared/db/schema.js';
+import { seedCatalogs } from '#/shared/db/seed-catalogs.js';
 import {
   birthDateForAge,
   insertChild,
+  isoDate,
   signUpParent,
   type SignedInParent,
 } from '../support/fixtures.js';
@@ -15,6 +26,15 @@ import { SESSION_COOKIE, useTestApp } from '../support/test-app.js';
 const UNKNOWN_ID = '00000000-0000-4000-8000-000000000000';
 
 const CONSENT = { policyVersion: '1.0', guardianAttested: true };
+
+/** The tables whose rows belong to a child, erased with it by cascade. */
+type ChildOwnedTable =
+  | typeof consent
+  | typeof journalEntry
+  | typeof photo
+  | typeof childChallenge
+  | typeof badgeAward
+  | typeof prideLetter;
 
 describe('children routes', () => {
   const { app, db } = useTestApp();
@@ -52,6 +72,7 @@ describe('children routes', () => {
       { method: 'GET', url: '/children' },
       { method: 'GET', url: `/children/${UNKNOWN_ID}` },
       { method: 'PATCH', url: `/children/${UNKNOWN_ID}` },
+      { method: 'DELETE', url: `/children/${UNKNOWN_ID}` },
       { method: 'GET', url: `/children/${UNKNOWN_ID}/consent` },
     ] as const)('answers 401 UNAUTHORIZED to $method $url without a session', async (route) => {
       const response = await app().inject({ ...route, payload: { firstName: 'Lou' } });
@@ -452,6 +473,133 @@ describe('children routes', () => {
       expect(response.json()).toMatchObject({ code: 'CHILD_NOT_FOUND' });
       const [saved] = await db().select().from(child).where(eq(child.id, othersChild.id));
       expect(saved?.firstName).toBe('Inès');
+    });
+  });
+
+  describe('DELETE /children/:id', () => {
+    const PHOTO = { fileName: '3f2b9c4e-souvenir.jpg', mimeType: 'image/jpeg' } as const;
+
+    function deleteChild(parent: SignedInParent, id: string) {
+      return app().inject({ method: 'DELETE', url: `/children/${id}`, cookies: parent.cookies });
+    }
+
+    /**
+     * Gives the child a row in every table that points at it, through the
+     * routes where one writes it: an evening with its photo (which awards
+     * the first badge), a gallery photo, the week's challenges, a letter.
+     */
+    async function fillChildData(parent: SignedInParent, childId: string) {
+      await seedCatalogs(db());
+      // One after the other: the test transaction is a single connection.
+      for (const request of [
+        {
+          method: 'POST',
+          url: '/journal/entries',
+          payload: {
+            childId,
+            emotionCode: 'proud',
+            text: 'J’ai rangé ma chambre.',
+            date: isoDate(),
+            photo: PHOTO,
+          },
+        },
+        {
+          method: 'POST',
+          url: '/memories/photos',
+          payload: { childId, takenOn: isoDate(), ...PHOTO },
+        },
+        { method: 'GET', url: '/challenges/week', query: { childId, today: isoDate() } },
+      ] as const) {
+        const response = await app().inject({ ...request, cookies: parent.cookies });
+        expect(response.statusCode).toBeLessThan(300);
+      }
+      await db()
+        .insert(prideLetter)
+        .values({ childId, month: `${isoDate().slice(0, 7)}-01` });
+    }
+
+    /** How many rows of each table point at the child. */
+    async function rowsOf(childId: string) {
+      const count = async (table: ChildOwnedTable) =>
+        (await db().select().from(table).where(eq(table.childId, childId))).length;
+      return {
+        child: (await db().select().from(child).where(eq(child.id, childId))).length,
+        consent: await count(consent),
+        journalEntry: await count(journalEntry),
+        photo: await count(photo),
+        childChallenge: await count(childChallenge),
+        badgeAward: await count(badgeAward),
+        prideLetter: await count(prideLetter),
+      };
+    }
+
+    it('erases the child and every row attached to it', async () => {
+      const parent = await signUpParent(app());
+      const created = await createChild(parent, {
+        firstName: 'Léa',
+        birthDate: birthDateForAge(6),
+      });
+      const { id } = created.json<{ id: string }>();
+      await fillChildData(parent, id);
+      // Each table holds a row, or the test would prove nothing.
+      expect(Object.values(await rowsOf(id)).every((rows) => rows > 0)).toBe(true);
+
+      const response = await deleteChild(parent, id);
+
+      expect(response.statusCode).toBe(204);
+      expect(response.body).toBe('');
+      expect(await rowsOf(id)).toEqual({
+        child: 0,
+        consent: 0,
+        journalEntry: 0,
+        photo: 0,
+        childChallenge: 0,
+        badgeAward: 0,
+        prideLetter: 0,
+      });
+      expect((await getChild(parent, id)).statusCode).toBe(404);
+    });
+
+    it("keeps the parent's other children and their data", async () => {
+      const parent = await signUpParent(app());
+      const erased = await insertChild(db(), parent.id, { firstName: 'Léa' });
+      const kept = await insertChild(db(), parent.id, { firstName: 'Tom' });
+      await fillChildData(parent, kept.id);
+      const before = await rowsOf(kept.id);
+
+      await deleteChild(parent, erased.id);
+
+      expect(await rowsOf(kept.id)).toEqual(before);
+    });
+
+    it("answers 404 CHILD_NOT_FOUND to another parent's child and leaves it untouched", async () => {
+      const owner = await signUpParent(app());
+      const stranger = await signUpParent(app());
+      const row = await insertChild(db(), owner.id);
+
+      const response = await deleteChild(stranger, row.id);
+
+      expect(response.statusCode).toBe(404);
+      expect(response.json()).toEqual({ code: 'CHILD_NOT_FOUND', message: expect.any(String) });
+      expect(await db().select().from(child).where(eq(child.id, row.id))).toHaveLength(1);
+    });
+
+    it('answers 404 CHILD_NOT_FOUND for an unknown child', async () => {
+      const parent = await signUpParent(app());
+
+      const response = await deleteChild(parent, UNKNOWN_ID);
+
+      expect(response.statusCode).toBe(404);
+      expect(response.json()).toMatchObject({ code: 'CHILD_NOT_FOUND' });
+    });
+
+    it('answers 400 VALIDATION_FAILED to an id that is not a UUID', async () => {
+      const parent = await signUpParent(app());
+
+      const response = await deleteChild(parent, 'not-a-uuid');
+
+      expect(response.statusCode).toBe(400);
+      expect(response.json()).toMatchObject({ code: 'VALIDATION_FAILED' });
     });
   });
 

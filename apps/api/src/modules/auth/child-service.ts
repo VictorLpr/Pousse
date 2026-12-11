@@ -104,6 +104,15 @@ export function createChildService(
       return toResponse(row);
     },
 
+    /**
+     * Erases the child (GDPR art. 17): `ON DELETE CASCADE` removes its
+     * consent, journal entries, photos, challenges, badges and letters with
+     * the row. Photo files live on the device; the app removes them there.
+     */
+    async delete(parentId: string, id: string): Promise<void> {
+      if (!(await children.deleteForParent(parentId, id))) throw childNotFound(id);
+    },
+
     async getConsent(parentId: string, id: string): Promise<ConsentResponse> {
       if (!(await children.findForParent(parentId, id))) throw childNotFound(id);
       const row = await consents.findByChild(id);
