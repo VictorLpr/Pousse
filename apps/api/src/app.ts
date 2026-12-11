@@ -1,9 +1,18 @@
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 
-import { authModule, createAuth, createChildService } from '#/modules/auth/index.js';
-import { challengesModule, createBadgeService } from '#/modules/challenges/index.js';
-import { journalModule } from '#/modules/journal/index.js';
+import {
+  authModule,
+  createAuth,
+  createChildExportService,
+  createChildService,
+} from '#/modules/auth/index.js';
+import {
+  challengesModule,
+  createBadgeService,
+  createChildChallengeService,
+} from '#/modules/challenges/index.js';
+import { createJournalEntryService, journalModule } from '#/modules/journal/index.js';
 import { lettersModule } from '#/modules/letters/index.js';
 import { createPhotoService, memoriesModule } from '#/modules/memories/index.js';
 import type { Db } from '#/shared/db/client.js';
@@ -45,11 +54,8 @@ export function buildApp({
 
   const auth = createAuth({ db, ...authConfig, logger: app.log });
 
-  // No prefix: the module mounts BetterAuth under `/auth` and the child
-  // profiles under `/children`.
-  app.register(authModule, { db, auth, baseUrl: authConfig.baseUrl });
-  // The journal and the challenges check that a child belongs to the parent
-  // through the auth module's service, never its repository (ADR-0006).
+  // The modules check that a child belongs to the parent through the auth
+  // module's service, never its repository (ADR-0006).
   const children = createChildService(db);
   // One badge service, owned by the challenges module: the journal calls it
   // after an entry, never the other way around.
@@ -57,8 +63,22 @@ export function buildApp({
   // One photo service, owned by the memories module: the journal attaches the
   // evening's photo through it, the gallery lists, adds and removes photos.
   const photos = createPhotoService(db, { children });
-  app.register(journalModule, { prefix: '/journal', db, auth, children, badges, photos });
-  app.register(challengesModule, { prefix: '/challenges', db, auth, children, badges });
+  const entries = createJournalEntryService(db, { children, badges, photos });
+  const challenges = createChildChallengeService(db, { children, badges });
+  // The child data export reads each piece through the service that owns it.
+  const childExport = createChildExportService({
+    children,
+    entries,
+    photos,
+    challenges,
+    badges,
+  });
+
+  // No prefix: the module mounts BetterAuth under `/auth` and the child
+  // profiles under `/children`.
+  app.register(authModule, { db, auth, baseUrl: authConfig.baseUrl, childExport });
+  app.register(journalModule, { prefix: '/journal', db, auth, entries });
+  app.register(challengesModule, { prefix: '/challenges', auth, challenges, badges });
   app.register(memoriesModule, { prefix: '/memories', auth, photos });
   app.register(lettersModule, { prefix: '/letters' });
 

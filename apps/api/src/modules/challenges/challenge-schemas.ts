@@ -35,6 +35,13 @@ export const childChallengeResponse = z.object({
 
 export type ChildChallengeResponse = z.infer<typeof childChallengeResponse>;
 
+/** A challenge offered to a child, with the ISO week it was offered on. */
+export const childChallengeHistoryResponse = childChallengeResponse.extend({
+  weekStart: z.iso.date(),
+});
+
+export type ChildChallengeHistoryResponse = z.infer<typeof childChallengeHistoryResponse>;
+
 /** The completed challenge, with the badges its completion earned the child. */
 export const completeChallengeResponse = childChallengeResponse.extend({ awardedBadges });
 

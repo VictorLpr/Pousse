@@ -8,6 +8,7 @@ import type {
   DrawableChallenge,
 } from '#/modules/challenges/challenge-repository.js';
 import type {
+  ChildChallengeHistoryResponse,
   ChildChallengeResponse,
   ChildChallengeStatus,
   CompleteChallengeResponse,
@@ -166,6 +167,18 @@ export function createChallengeService(
         rows = await challenges.listWeek(childId, weekStart);
       }
       return { weekStart, challenges: rows.map(toResponse) };
+    },
+
+    /**
+     * Every challenge the child was offered, newest week first, read as
+     * stored: earlier weeks are not expired here.
+     */
+    async history(parentId: string, childId: string): Promise<ChildChallengeHistoryResponse[]> {
+      await children.get(parentId, childId);
+      return (await challenges.listByChild(childId)).map((row) => ({
+        ...toResponse(row),
+        weekStart: row.weekStart,
+      }));
     },
 
     /** Takes a proposed challenge on; the choice is final. */

@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, lt } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, lt } from 'drizzle-orm';
 
 import type { DbExecutor } from '#/shared/db/client.js';
 import { challenge, childChallenge } from '#/shared/db/schema.js';
@@ -72,6 +72,13 @@ export function createChallengeRepository(db: DbExecutor) {
       return selectChildChallenges()
         .where(and(eq(childChallenge.childId, childId), eq(childChallenge.weekStart, weekStart)))
         .orderBy(asc(challenge.id));
+    },
+
+    /** Every challenge a child was offered, newest week first, then in catalog order. */
+    listByChild(childId: string): Promise<ChildChallengeRow[]> {
+      return selectChildChallenges()
+        .where(eq(childChallenge.childId, childId))
+        .orderBy(desc(childChallenge.weekStart), asc(challenge.id));
     },
 
     /** Catalog ids of the challenges a child was offered on one week. */
