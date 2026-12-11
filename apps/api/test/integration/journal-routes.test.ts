@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, it } from '@jest/globals';
 import { eq } from 'drizzle-orm';
 
+import { createChildService } from '#/modules/auth/index.js';
+import { createBadgeService } from '#/modules/challenges/index.js';
+import { createEmotionRepository } from '#/modules/journal/emotion-repository.js';
 import { createEntryRepository } from '#/modules/journal/entry-repository.js';
+import { createEntryService } from '#/modules/journal/entry-service.js';
+import { createPhotoService } from '#/modules/memories/index.js';
 import { badgeAward, emotion, journalEntry, photo } from '#/shared/db/schema.js';
 import { seedCatalogs } from '#/shared/db/seed-catalogs.js';
 import { insertChild, isoDate, signUpParent, type SignedInParent } from '../support/fixtures.js';
@@ -161,7 +166,14 @@ describe('journal routes', () => {
       // `toEqual`: the photo's `id` or `journalEntryId` leaking past the schema would fail.
       expect(returned).toEqual(PHOTO);
       expect(await db().select().from(photo)).toEqual([
-        { id: expect.any(String), journalEntryId: id, ...PHOTO },
+        {
+          id: expect.any(String),
+          childId: child.id,
+          journalEntryId: id,
+          takenOn: isoDate(),
+          ...PHOTO,
+          createdAt: expect.any(Date),
+        },
       ]);
     });
 
@@ -328,7 +340,7 @@ describe('journal routes', () => {
 
     describe('photo', () => {
       it('adds a photo to an entry without one, alone in the body', async () => {
-        const { parent, entry } = await parentWithEntry();
+        const { parent, child, entry } = await parentWithEntry();
 
         const response = await updateEntry(parent, entry.id, { photo: PHOTO });
 
@@ -338,19 +350,33 @@ describe('journal routes', () => {
           photo: PHOTO,
         });
         expect(await db().select().from(photo)).toEqual([
-          { id: expect.any(String), journalEntryId: entry.id, ...PHOTO },
+          {
+            id: expect.any(String),
+            childId: child.id,
+            journalEntryId: entry.id,
+            takenOn: entry.date,
+            ...PHOTO,
+            createdAt: expect.any(Date),
+          },
         ]);
       });
 
       it('replaces the photo, keeping one row per entry', async () => {
-        const { parent, entry } = await parentWithEntry({ photo: PHOTO });
+        const { parent, child, entry } = await parentWithEntry({ photo: PHOTO });
         const other = { fileName: '9a7d-dessin.png', mimeType: 'image/png' };
 
         const response = await updateEntry(parent, entry.id, { photo: other });
 
         expect(response.json()).toMatchObject({ photo: other });
         expect(await db().select().from(photo)).toEqual([
-          { id: expect.any(String), journalEntryId: entry.id, ...other },
+          {
+            id: expect.any(String),
+            childId: child.id,
+            journalEntryId: entry.id,
+            takenOn: entry.date,
+            ...other,
+            createdAt: expect.any(Date),
+          },
         ]);
       });
 
@@ -611,7 +637,12 @@ describe('journal routes', () => {
       if (!wednesday) throw new Error('Wednesday entry not written');
       await db()
         .insert(photo)
-        .values({ journalEntryId: wednesday.id, ...PHOTO });
+        .values({
+          childId: child.id,
+          journalEntryId: wednesday.id,
+          takenOn: '2026-11-25',
+          ...PHOTO,
+        });
 
       const response = await getWeek(parent, child.id, MONDAY);
 
@@ -696,72 +727,97 @@ describe('journal routes', () => {
 
   describe('photo constraints', () => {
     // Straight to the database, past the Zod validation: the schema must refuse on its own.
-    async function entryId() {
-      const { child } = await parentWithChild();
+    /** An entry's photo columns: the entry, its child and its day, and the child's parent. */
+    async function entryOf() {
+      const { parent, child } = await parentWithChild();
       await insertEntries(child.id, [isoDate()]);
       const [entry] = await db().select().from(journalEntry);
       if (!entry) throw new Error('Journal entry was not inserted');
-      return entry.id;
+      return {
+        parent,
+        owner: { journalEntryId: entry.id, childId: child.id, takenOn: entry.date },
+      };
     }
 
     it('refuses a second photo for the same entry (photo_journal_entry_id_key)', async () => {
-      const journalEntryId = await entryId();
+      const { owner } = await entryOf();
       await db()
         .insert(photo)
-        .values({ journalEntryId, ...PHOTO });
+        .values({ ...owner, ...PHOTO });
 
       await expect(
         db()
           .insert(photo)
-          .values({ journalEntryId, ...PHOTO, fileName: 'autre.jpg' }),
+          .values({ ...owner, ...PHOTO, fileName: 'autre.jpg' }),
       ).rejects.toMatchObject({ cause: { constraint: 'photo_journal_entry_id_key' } });
     });
 
     it('refuses a type other than JPEG, PNG or WebP (photo_mime_type_allowed)', async () => {
-      const journalEntryId = await entryId();
+      const { owner } = await entryOf();
 
       await expect(
         db()
           .insert(photo)
           // The column's TypeScript type forbids it; the database must refuse it too.
-          .values({ journalEntryId, ...PHOTO, mimeType: 'image/gif' as typeof PHOTO.mimeType }),
+          .values({ ...owner, ...PHOTO, mimeType: 'image/gif' as typeof PHOTO.mimeType }),
       ).rejects.toMatchObject({ cause: { constraint: 'photo_mime_type_allowed' } });
     });
 
     it.each(['/data/user/0/app/files/a.jpg', 'C:\\Users\\lou\\a.jpg'])(
       'refuses the path %s as a file name (photo_file_name_no_path)',
       async (fileName) => {
-        const journalEntryId = await entryId();
+        const { owner } = await entryOf();
 
         await expect(
           db()
             .insert(photo)
-            .values({ journalEntryId, ...PHOTO, fileName }),
+            .values({ ...owner, ...PHOTO, fileName }),
         ).rejects.toMatchObject({ cause: { constraint: 'photo_file_name_no_path' } });
       },
     );
 
     it('writes no entry when its photo is refused', async () => {
-      const { child } = await parentWithChild();
-      const [happy] = await db().select().from(emotion).where(eq(emotion.code, 'happy'));
-      if (!happy) throw new Error('Emotion catalog is not seeded');
+      const { parent, child } = await parentWithChild();
+      const children = createChildService(db());
+      const entries = createEntryService({
+        entries: createEntryRepository(db()),
+        emotions: createEmotionRepository(db()),
+        children,
+        badges: createBadgeService(db(), { children }),
+        photos: createPhotoService(db(), { children }),
+      });
 
       await expect(
-        createEntryRepository(db()).insert(
-          { childId: child.id, emotionId: happy.id, text: 'Souvenir', date: isoDate() },
-          { ...PHOTO, fileName: 'C:\\Users\\lou\\a.jpg' },
-        ),
+        entries.create(parent.id, {
+          childId: child.id,
+          emotionCode: 'happy',
+          text: 'Souvenir',
+          date: isoDate(),
+          // Past the Zod validation: the database refuses the path on its own.
+          photo: { ...PHOTO, fileName: 'C:\\Users\\lou\\a.jpg' },
+        }),
       ).rejects.toMatchObject({ cause: { constraint: 'photo_file_name_no_path' } });
       expect(await db().select().from(journalEntry)).toHaveLength(0);
     });
 
+    it("refuses an entry's photo given to another child (photo_journal_entry_child_fk)", async () => {
+      const { parent, owner } = await entryOf();
+      const sibling = await insertChild(db(), parent.id, { firstName: 'Noé' });
+
+      await expect(
+        db()
+          .insert(photo)
+          .values({ ...owner, childId: sibling.id, ...PHOTO }),
+      ).rejects.toMatchObject({ cause: { constraint: 'photo_journal_entry_child_fk' } });
+    });
+
     it('deletes the photo with its entry', async () => {
-      const journalEntryId = await entryId();
+      const { owner } = await entryOf();
       await db()
         .insert(photo)
-        .values({ journalEntryId, ...PHOTO });
+        .values({ ...owner, ...PHOTO });
 
-      await db().delete(journalEntry).where(eq(journalEntry.id, journalEntryId));
+      await db().delete(journalEntry).where(eq(journalEntry.id, owner.journalEntryId));
 
       expect(await db().select().from(photo)).toHaveLength(0);
     });

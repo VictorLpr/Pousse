@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
 import { awardedBadges } from '#/modules/challenges/index.js';
+// The entry's photo is validated as the gallery's: a file name, never a path (ADR-0004).
+import { photoInput, photoMimeType } from '#/modules/memories/index.js';
 
 /** The child's memory of the evening: not blank, 500 characters at most. */
 const text = z.string().trim().min(1).max(500);
@@ -8,24 +10,6 @@ const text = z.string().trim().min(1).max(500);
 const emotionCode = z.string().min(1).max(20);
 /** The family's local day, `YYYY-MM-DD`: the client knows it, the API doesn't. */
 const localDate = z.iso.date();
-
-/** The photo types the database takes (`photo_mime_type_allowed`). */
-const photoMimeType = z.enum(['image/jpeg', 'image/png', 'image/webp']);
-
-/**
- * The entry's photo as the API knows it: the picture stays on the device
- * (ADR-0004). Only the file name is kept, never a path — an absolute iOS or
- * Android path changes between installs, a `file://` URI or a Windows path
- * is a path too — so a slash or a backslash is refused.
- */
-const photoInput = z.object({
-  fileName: z
-    .string()
-    .min(1)
-    .max(255)
-    .regex(/^[^/\\]+$/, { error: 'A file name, not a path: no slash nor backslash' }),
-  mimeType: photoMimeType,
-});
 
 export const createEntryBody = z.object({
   childId: z.uuid(),

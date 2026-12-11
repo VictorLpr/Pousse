@@ -1,6 +1,6 @@
 import { and, between, desc, eq, lt, lte } from 'drizzle-orm';
 
-import { createPhotoRepository, type PhotoRow } from '#/modules/journal/photo-repository.js';
+import type { PhotoInput } from '#/modules/memories/index.js';
 import type { DbExecutor } from '#/shared/db/client.js';
 import { emotion, journalEntry, photo } from '#/shared/db/schema.js';
 
@@ -18,7 +18,7 @@ export interface EntryRow {
   readonly text: string;
   readonly date: string;
   readonly createdAt: Date;
-  readonly photo: PhotoRow | null;
+  readonly photo: PhotoInput | null;
 }
 
 const entryColumns = {
@@ -33,9 +33,10 @@ const entryColumns = {
 };
 
 /**
- * Data access for `journal_entry` and, through the photo repository, the
- * entry's photo. It never reads `child`: whether a child belongs to the
- * parent is the auth module's service to answer (ADR-0006).
+ * Data access for `journal_entry`. It reads the entry's photo to return it
+ * with the entry, but writes it through the memories module's service. It
+ * never reads `child`: whether a child belongs to the parent is the auth
+ * module's service to answer (ADR-0006).
  */
 export function createEntryRepository(db: DbExecutor) {
   function selectEntries() {
@@ -48,24 +49,23 @@ export function createEntryRepository(db: DbExecutor) {
 
   return {
     /**
-     * Writes the entry and its photo, if any, together. Throws the
-     * database's unique violation on a second entry the same day. The insert
-     * runs in its own transaction (a savepoint when `db` already is one), so
-     * the violation doesn't abort the caller's transaction.
+     * Runs `work` in one transaction (a savepoint when `db` already is one,
+     * so a unique violation inside doesn't abort the caller's transaction),
+     * handing it this repository on the transaction and the transaction
+     * itself, for another module's service to write in.
      */
-    insert(
-      values: NewEntryRow,
-      entryPhoto: PhotoRow | null,
-    ): Promise<{ id: string; createdAt: Date }> {
-      return db.transaction(async (tx) => {
-        const [row] = await tx
-          .insert(journalEntry)
-          .values(values)
-          .returning({ id: journalEntry.id, createdAt: journalEntry.createdAt });
-        if (!row) throw new Error('Journal entry insert returned no row');
-        if (entryPhoto) await createPhotoRepository(tx).save(row.id, entryPhoto);
-        return row;
-      });
+    transaction<T>(work: (entries: EntryRepository, tx: DbExecutor) => Promise<T>): Promise<T> {
+      return db.transaction((tx) => work(createEntryRepository(tx), tx));
+    },
+
+    /** Writes the entry. Throws the database's unique violation on a second entry the same day. */
+    async insert(values: NewEntryRow): Promise<{ id: string; createdAt: Date }> {
+      const [row] = await db
+        .insert(journalEntry)
+        .values(values)
+        .returning({ id: journalEntry.id, createdAt: journalEntry.createdAt });
+      if (!row) throw new Error('Journal entry insert returned no row');
+      return row;
     },
 
     async findById(id: string): Promise<EntryRow | undefined> {
@@ -99,27 +99,13 @@ export function createEntryRepository(db: DbExecutor) {
       return rows.length > 0;
     },
 
-    /**
-     * Changes the entry, then its photo: a photo adds or replaces the current
-     * one, `null` removes it, `undefined` leaves it as it is. Both in one
-     * transaction.
-     */
-    async update(
-      id: string,
-      changes: EntryChanges,
-      entryPhoto: PhotoRow | null | undefined,
-    ): Promise<void> {
-      await db.transaction(async (tx) => {
-        // `updated_at` spelled out: when only the photo changes, every other
-        // field is undefined and Drizzle refuses an empty `set()`.
-        await tx
-          .update(journalEntry)
-          .set({ ...changes, updatedAt: new Date() })
-          .where(eq(journalEntry.id, id));
-        const photos = createPhotoRepository(tx);
-        if (entryPhoto === null) await photos.remove(id);
-        else if (entryPhoto) await photos.save(id, entryPhoto);
-      });
+    async update(id: string, changes: EntryChanges): Promise<void> {
+      // `updated_at` spelled out: when only the photo changes, every other
+      // field is undefined and Drizzle refuses an empty `set()`.
+      await db
+        .update(journalEntry)
+        .set({ ...changes, updatedAt: new Date() })
+        .where(eq(journalEntry.id, id));
     },
 
     /** Days a child has an entry on, up to `lastDay`, in no particular order. */
@@ -133,4 +119,4 @@ export function createEntryRepository(db: DbExecutor) {
   };
 }
 
-export type EntryRepository = ReturnType<typeof createEntryRepository>;
+export interface EntryRepository extends ReturnType<typeof createEntryRepository> {}

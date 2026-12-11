@@ -11,6 +11,7 @@ import type {
   WeekResponse,
 } from '#/modules/journal/entry-schemas.js';
 import { countEveningStreak } from '#/modules/journal/streak.js';
+import type { PhotoService } from '#/modules/memories/index.js';
 import { addDays, daysBetween, mondayOf } from '#/shared/dates/days.js';
 import { AppError, ConflictError, NotFoundError, ValidationError } from '#/shared/errors/index.js';
 
@@ -58,7 +59,8 @@ function entryNotFound(id: string): NotFoundError {
  *
  * The local day comes from the client; a date more than a day away from the
  * UTC date can't be anyone's today and is refused. Whether a child belongs
- * to the parent is asked to the auth module's service (ADR-0006).
+ * to the parent is asked to the auth module's service, and the entry's photo
+ * is written by the memories module's, on the entry's transaction (ADR-0006).
  */
 export function createEntryService(
   {
@@ -66,10 +68,13 @@ export function createEntryService(
     emotions,
     children,
     badges,
+    photos,
   }: {
     readonly entries: EntryRepository;
     readonly emotions: EmotionRepository;
     readonly children: ChildService;
+    /** The memories module's photo service, which owns the entry's photo. */
+    readonly photos: PhotoService;
     /** The challenges module's badge service: the journal hands it the facts, it never calls back. */
     readonly badges: BadgeService;
   },
@@ -124,7 +129,12 @@ export function createEntryService(
       const photo = input.photo ?? null;
       let written: { id: string; createdAt: Date };
       try {
-        written = await entries.insert({ ...values, emotionId }, photo);
+        // One transaction: an entry is never written without its photo.
+        written = await entries.transaction(async (scoped, tx) => {
+          const row = await scoped.insert({ ...values, emotionId });
+          if (photo) await photos.saveForEntry(tx, { ...row, ...values }, photo);
+          return row;
+        });
       } catch (error) {
         if (isOneEntryPerDayViolation(error)) {
           throw new ConflictError(
@@ -170,15 +180,15 @@ export function createEntryService(
           `Journal entry ${id} can only be edited within 24 hours of its creation`,
         );
       }
-      await entries.update(
-        id,
-        {
-          text: input.text,
-          emotionId:
-            input.emotionCode === undefined ? undefined : await emotionIdOf(input.emotionCode),
-        },
-        input.photo,
-      );
+      const emotionId =
+        input.emotionCode === undefined ? undefined : await emotionIdOf(input.emotionCode);
+      // The entry, then its photo, in one transaction: a photo adds or
+      // replaces the current one, `null` removes it, `undefined` leaves it.
+      await entries.transaction(async (scoped, tx) => {
+        await scoped.update(id, { text: input.text, emotionId });
+        if (input.photo === null) await photos.removeForEntry(tx, id);
+        else if (input.photo) await photos.saveForEntry(tx, entry, input.photo);
+      });
       return getEntry(id);
     },
 

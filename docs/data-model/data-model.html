@@ -33,7 +33,8 @@
   CHILD ||--|| CONSENT : "consents (1,1)/(1,1)"
   CHILD ||--o{ JOURNAL_ENTRY : "recounts (0,n)/(1,1)"
   EMOTION ||--o{ JOURNAL_ENTRY : "expresses (0,n)/(1,1)"
-  JOURNAL_ENTRY ||--o| PHOTO : "illustrates (0,1)/(1,1)"
+  CHILD ||--o{ PHOTO : "collects (0,n)/(1,1)"
+  JOURNAL_ENTRY |o--o| PHOTO : "illustrates (0,1)/(0,1)"
   CHILD ||--o{ CHILD_CHALLENGE : "offered (0,n)"
   CHALLENGE ||--o{ CHILD_CHALLENGE : "offered (0,n)"
   CHILD ||--o{ BADGE_AWARD : "earns (0,n)"
@@ -82,8 +83,10 @@
   }
   PHOTO {
     uuid id PK
+    date taken_on "the entry's day for an entry's photo"
     text file_name "never a path"
     text mime_type
+    timestamp created_at
   }
   CHALLENGE {
     int id PK
