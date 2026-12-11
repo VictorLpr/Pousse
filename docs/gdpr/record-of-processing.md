@@ -31,15 +31,15 @@ Policy version in force: **1.0** (`PRIVACY_POLICY_VERSION`,
 
 ## Processing activities
 
-| Purpose                        | Data                                                           | Tables                           |
-| ------------------------------ | -------------------------------------------------------------- | -------------------------------- |
-| Parent account and sign-in     | email, first name, last name, password hash (scrypt, ADR-0003) | `user`, `account`                |
-| Session security               | session token, expiry, IP address, user agent                  | `session`, `verification`        |
-| Child profile                  | first name, birth date, avatar, evening reminder time          | `child`                          |
-| Parental consent proof         | date, policy version, guardian attestation                     | `consent`                        |
-| Evening ritual (journal)       | date, emotion, short text (≤ 500 characters)                   | `journal_entry`                  |
-| Photo of an entry              | file name only — the photo stays on the device (ADR-0004)      | `photo`                          |
-| Weekly challenges and trophies | challenge drawn, chosen, completed; badges awarded             | `child_challenge`, `badge_award` |
+| Purpose                        | Data                                                                                              | Tables                           |
+| ------------------------------ | ------------------------------------------------------------------------------------------------- | -------------------------------- |
+| Parent account and sign-in     | email, first name, last name, password hash (scrypt, ADR-0003)                                    | `user`, `account`                |
+| Session security               | session token, expiry, IP address, user agent                                                     | `session`, `verification`        |
+| Child profile                  | first name, birth date, avatar, evening reminder time                                             | `child`                          |
+| Parental consent proof         | date, policy version, guardian attestation                                                        | `consent`                        |
+| Evening ritual (journal)       | date, emotion, short text (≤ 500 characters)                                                      | `journal_entry`                  |
+| Photos of the child's memories | file name, type, day; the child's, possibly an entry's — the photo stays on the device (ADR-0004) | `photo`                          |
+| Weekly challenges and trophies | challenge drawn, chosen, completed; badges awarded                                                | `child_challenge`, `badge_award` |
 
 Catalog tables (`emotion`, `challenge`, `badge`) hold no personal data.
 
