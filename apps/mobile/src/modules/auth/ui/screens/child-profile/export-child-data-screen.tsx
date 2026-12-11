@@ -16,7 +16,7 @@ import { colors, fonts } from '@/shared/ui/theme';
 
 const EXPORTED_DATA = [
   'son profil : prénom, date de naissance, avatar et rappel du soir',
-  "l'accord que vous avez donné, avec sa date et la version du texte",
+  'l’accord que vous avez donné, avec sa date et la version du texte',
   'ses soirées : la date, l’émotion et le petit mot',
   'ses défis et ses badges',
   'la liste de ses photos, avec leur nom et leur date',
