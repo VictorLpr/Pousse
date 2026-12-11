@@ -6,6 +6,7 @@ import {
   type JournalEntry,
   type NewJournalEntry,
 } from '@/modules/journal/domain/entities/journal-entry';
+import type { JournalWeek } from '@/modules/journal/domain/entities/journal-week';
 import { PHOTO_MIME_TYPES, type EntryPhoto } from '@/modules/journal/domain/entities/photo';
 import { JournalError } from '@/modules/journal/domain/errors/journal-error';
 import type { JournalEntryRepository } from '@/modules/journal/domain/ports/journal-entry-repository';
@@ -13,6 +14,7 @@ import type { IdGenerator } from '@/shared/infrastructure/ids/id-generator';
 import {
   daysBetween,
   isCalendarDate,
+  mondayOf,
   previousDay,
   utcDay,
 } from '@/shared/infrastructure/time/calendar-day';
@@ -21,9 +23,13 @@ import type { Clock } from '@/shared/infrastructure/time/clock';
 /** The API refuses a day further than this from its UTC date: it can't be anyone's today. */
 const MAX_DAYS_FROM_UTC = 1;
 const PHOTO_FILE_NAME_MAX_LENGTH = 255;
+const DAYS_PER_WEEK = 7;
+/** The days a week can be read for, as the API bounds them: four-digit years only. */
+const FIRST_DAY = '0001-01-01';
+const END_DAY = '9999-01-01';
 
 /**
- * Fake journal API (`/journal/entries`, `/journal/streak`): same rules,
+ * Fake journal API (`/journal/week`, `/journal/entries`, `/journal/streak`): same rules,
  * codes and English messages, and a new entry awards the evening badges its
  * streak earns. The family's local day always comes from the client; the
  * clock only bounds it and stamps `createdAt`.
@@ -41,15 +47,35 @@ export class InMemoryJournalEntryRepository implements JournalEntryRepository {
      * ones: on the API, the challenges module's badge service does it.
      */
     private readonly awardEveningBadges: (childId: string, streak: number) => AwardedBadge[],
+    /**
+     * Keeps an entry's photo in the gallery: on the API, the journal hands it
+     * to the memories module's photo service.
+     */
+    private readonly keepEntryPhoto: (entry: JournalEntry, photo: EntryPhoto) => void,
     private readonly idGenerator: IdGenerator,
     private readonly clock: Clock,
   ) {
-    seed.forEach((entry) => this.entriesById.set(entry.id, entry));
+    seed.forEach((entry) => this.keep(entry));
   }
 
-  async findByChildId(childId: string): Promise<JournalEntry[]> {
+  async findWeek(childId: string, day: string): Promise<JournalWeek> {
+    if (!isCalendarDate(day) || day < FIRST_DAY || day >= END_DAY) {
+      throw new JournalError('VALIDATION_FAILED', `Invalid day: ${day}`);
+    }
     await this.assertChildExists(childId);
-    return this.entriesOf(childId).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+
+    const weekStart = mondayOf(day);
+    const entries = this.entriesOf(childId);
+    return {
+      weekStart,
+      entries: entries
+        .filter((entry) => {
+          const offset = daysBetween(weekStart, entry.date);
+          return offset >= 0 && offset < DAYS_PER_WEEK;
+        })
+        .sort((a, b) => b.date.localeCompare(a.date)),
+      hasEarlier: entries.some((entry) => entry.date < weekStart),
+    };
   }
 
   async create(newEntry: NewJournalEntry): Promise<CreatedJournalEntry> {
@@ -73,7 +99,7 @@ export class InMemoryJournalEntryRepository implements JournalEntryRepository {
       id: this.idGenerator.next(),
       createdAt: this.clock.now(),
     };
-    this.entriesById.set(entry.id, entry);
+    this.keep(entry);
     const streak = this.streakEndingOn(entry.childId, entry.date);
     return { ...entry, awardedBadges: this.awardEveningBadges(entry.childId, streak) };
   }
@@ -99,6 +125,13 @@ export class InMemoryJournalEntryRepository implements JournalEntryRepository {
       cursor = previousDay(cursor);
     }
     return streak;
+  }
+
+  private keep(entry: JournalEntry): void {
+    this.entriesById.set(entry.id, entry);
+    if (entry.photo) {
+      this.keepEntryPhoto(entry, entry.photo);
+    }
   }
 
   private entriesOf(childId: string): JournalEntry[] {

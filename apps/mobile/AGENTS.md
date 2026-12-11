@@ -7,15 +7,16 @@ Read the exact versioned docs at https://docs.expo.dev/versions/v57.0.0/ before 
 Pousse is a parent/child evening-ritual app (React Native + Expo SDK 57, expo-router,
 TypeScript strict). Every module talks to the API: auth (sign-up, sign-in, session) goes
 to BetterAuth, children and their consent to `/children`, the journal, its streak and the
-emotion catalog to `/journal`, the weekly challenges and the badges to `/challenges`. The
+emotion catalog to `/journal`, the gallery's photos to `/memories`, the weekly challenges
+and the badges to `/challenges`. The
 in-memory repositories remain as a fake backend for the dev preview and the demo
 (`USES_FAKE_BACKEND`, §1). These rules are mandatory for any change.
 
 ## 1. Modules by business domain, hexagonal inside each (non-negotiable)
 
 The frontend mirrors the backend's module split (`apps/api`, ADR-0006):
-`auth`, `journal`, `challenges`, plus two UI-only modules that compose the
-others (`memories`, `settings`). Each module with real business logic carries its
+`auth`, `journal`, `challenges`, `memories`, plus one UI-only module that
+composes the others (`settings`). Each module with real business logic carries its
 own hexagonal layers:
 
 ```
@@ -32,7 +33,9 @@ src/modules/
               consumed only by this module, mirroring ADR-0006's rule for
               transverse elements; the journal only carries the
               `awardedBadges` its API response returns)
-  memories/   gallery — ui/ only, composes journal's public use-case
+  memories/   gallery: the child's photos, from its journal entries or added
+              on their own (the fake journal hands its entries' photos to
+              the fake gallery, as the API's journal calls its photo service)
   settings/   preferences — ui/ only, composes auth's public use-case
 src/shared/   generic code with zero business logic (theme, generic
               components, the Clock/IdGenerator the in-memory adapters use,

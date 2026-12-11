@@ -1,8 +1,13 @@
-import type { CreatedJournalEntry, JournalEntry, NewJournalEntry } from '../entities/journal-entry';
+import type { CreatedJournalEntry, NewJournalEntry } from '../entities/journal-entry';
+import type { JournalWeek } from '../entities/journal-week';
 
 export interface JournalEntryRepository {
-  /** Returns a child's memories, newest first. */
-  findByChildId(childId: string): Promise<JournalEntry[]>;
+  /**
+   * The ISO week (Monday to Sunday) holding `day` (YYYY-MM-DD, any day, past
+   * weeks included). Throws `JournalError`: `CHILD_NOT_FOUND`,
+   * `VALIDATION_FAILED` for a day that isn't a calendar date.
+   */
+  findWeek(childId: string, day: string): Promise<JournalWeek>;
   /**
    * Keeps the entry on the day the client gives (`POST /journal/entries`);
    * the backend then awards the evening badges the streak earns. Throws
