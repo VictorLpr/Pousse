@@ -6,6 +6,7 @@ import {
   Lock,
   LogOut,
   Pencil,
+  Trash2,
   Users,
 } from 'lucide-react-native';
 import { useState } from 'react';
@@ -135,6 +136,15 @@ export function SettingsScreen() {
         title="Aide & contact"
         accessibilityHint="Bientôt disponible"
         onPress={showComingSoon}
+      />
+      <Divider />
+      <SettingsRow
+        icon={<Trash2 size={20} color={colors.ink} strokeWidth={1.9} />}
+        title="Supprimer le profil"
+        subtitle="Efface toutes ses données"
+        accessibilityLabel={`Supprimer le profil de ${activeChild.firstName}`}
+        accessibilityHint="Demande deux confirmations avant d'effacer"
+        onPress={() => router.push(`/children/${activeChild.id}/delete`)}
       />
       <Divider />
       <SettingsRow

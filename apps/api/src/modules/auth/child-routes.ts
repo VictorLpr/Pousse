@@ -78,6 +78,25 @@ export function registerChildRoutes(app: FastifyInstance, children: ChildService
     async (request) => children.update(parentIdOf(request), request.params.id, request.body),
   );
 
+  routes.delete(
+    '/:id',
+    {
+      schema: {
+        params: childParams,
+        response: {
+          204: z.null(),
+          400: errorResponse,
+          401: errorResponse,
+          404: errorResponse,
+        },
+      },
+    },
+    async (request, reply) => {
+      await children.delete(parentIdOf(request), request.params.id);
+      return reply.code(204).send(null);
+    },
+  );
+
   // A profile created before consent was required answers 404
   // `CONSENT_NOT_FOUND`.
   routes.get(

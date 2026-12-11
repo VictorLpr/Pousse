@@ -4,6 +4,7 @@
  * `@/modules/auth/infrastructure/**` path from another module (see AGENTS.md).
  */
 export { CreateChildProfile } from '@/modules/auth/application/use-cases/create-child-profile';
+export { DeleteChildProfile } from '@/modules/auth/application/use-cases/delete-child-profile';
 export { GetChild } from '@/modules/auth/application/use-cases/get-child';
 export { ListChildren } from '@/modules/auth/application/use-cases/list-children';
 export { RegisterParent } from '@/modules/auth/application/use-cases/register-parent';

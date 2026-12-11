@@ -65,6 +65,14 @@ export function validFirstName(firstName: string): string {
 }
 
 /** The fields a parent edits on a profile. */
+/**
+ * The parent confirms a deletion by typing the child's first name: case and
+ * surrounding spaces don't matter ("léa " confirms "Léa"), accents do.
+ */
+export function confirmsFirstName(child: Pick<Child, 'firstName'>, typed: string): boolean {
+  return typed.trim().toLocaleLowerCase('fr') === child.firstName.trim().toLocaleLowerCase('fr');
+}
+
 export type ChildProfile = Pick<Child, 'firstName' | 'birthDate' | 'avatar'>;
 
 /** What updating a profile sends: only the fields that change. */

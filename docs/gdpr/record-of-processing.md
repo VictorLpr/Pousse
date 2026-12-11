@@ -66,12 +66,16 @@ Photos on the device are removed with the app or by the parent.
 
 ## Rights of the data subjects
 
-Access, portability and erasure will be exercised in the app (Preferences):
-the backlog tickets « Export des données enfant » and « Suppression des
-données enfant » deliver them. Until then the privacy screen tells the parent
-they are coming. Erasure as the ticket plans it: the parent confirms twice,
-the API deletes the `child` row and the cascade removes the rest; photo files
-live on the device, so the app has to remove them there.
+Access, portability and erasure are exercised in the app (Preferences).
+Erasure is there: the parent confirms twice (a warning that it is
+irreversible, then the child's first name typed), `DELETE /children/:id`
+deletes the `child` row and the cascade removes the rest; photo files live on
+the device, so the app erases the child's `photos/<childId>/` folder there,
+through the `ChildPhotoFiles` port. While photos are placeholders, no file is
+written on the device and that adapter has nothing to erase; it erases the
+folder once local photo storage lands.
+Access and portability come with the backlog ticket « Export des données
+enfant »; until then the privacy screen tells the parent they are coming.
 
 ## Changing the policy
 

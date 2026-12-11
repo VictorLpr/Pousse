@@ -50,6 +50,15 @@ export function createChildRepository(db: DbExecutor) {
         .returning();
       return row;
     },
+
+    /** False when the parent has no child with this id. */
+    async deleteForParent(parentId: string, id: string): Promise<boolean> {
+      const rows = await db
+        .delete(child)
+        .where(and(eq(child.id, id), eq(child.parentId, parentId)))
+        .returning({ id: child.id });
+      return rows.length > 0;
+    },
   };
 }
 

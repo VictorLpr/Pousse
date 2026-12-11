@@ -103,6 +103,18 @@ export class InMemoryChildRepository implements ChildRepository {
     this.recordsById.set(child.id, { ...fields, parentId: stored.parentId });
   }
 
+  /**
+   * Like the API's cascade, the consent goes with the child. The other
+   * modules' fake data of that child stays behind, out of reach: no child
+   * with that id will ever exist again.
+   */
+  async delete(id: string): Promise<void> {
+    if (!this.recordsById.delete(id)) {
+      throw new Error(`Child not found: ${id}`);
+    }
+    this.consents.eraseForChild(id);
+  }
+
   /** Same bounds as the API's schema, which trims the first name first. */
   private assertFirstName(firstName: string): void {
     const length = firstName.trim().length;

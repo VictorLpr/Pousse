@@ -4,7 +4,8 @@ import type { Clock } from '@/shared/infrastructure/time/clock';
 
 /**
  * Fake consent store (`GET /children/:id/consent`). Only the fake children
- * API writes to it, when a profile is created; nothing ever updates it.
+ * API writes to it, when a profile is created or deleted; nothing ever
+ * updates it.
  */
 export class InMemoryConsentRepository implements ConsentRepository {
   private readonly consentsByChildId = new Map<string, Consent>();
@@ -32,5 +33,10 @@ export class InMemoryConsentRepository implements ConsentRepository {
     };
     this.consentsByChildId.set(childId, consent);
     return consent;
+  }
+
+  /** Adapter-only: the consent is deleted with its child, never on its own. */
+  eraseForChild(childId: string): void {
+    this.consentsByChildId.delete(childId);
   }
 }

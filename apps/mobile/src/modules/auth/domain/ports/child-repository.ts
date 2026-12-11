@@ -9,4 +9,6 @@ export interface ChildRepository {
   /** Returns the profile as the backend reads it back, age range recomputed. */
   update(id: string, changes: ChildProfileChanges): Promise<Child>;
   save(child: Child): Promise<void>;
+  /** The backend deletes everything attached to the child along with it. */
+  delete(id: string): Promise<void>;
 }

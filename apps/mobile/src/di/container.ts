@@ -2,6 +2,7 @@ import { CompleteEveningRitual } from '@/modules/journal/application/use-cases/c
 import { ChooseChallenge } from '@/modules/challenges/application/use-cases/choose-challenge';
 import { CompleteChallenge } from '@/modules/challenges/application/use-cases/complete-challenge';
 import { CreateChildProfile } from '@/modules/auth/application/use-cases/create-child-profile';
+import { DeleteChildProfile } from '@/modules/auth/application/use-cases/delete-child-profile';
 import { ForgetActiveChild } from '@/modules/auth/application/use-cases/forget-active-child';
 import { GetChild } from '@/modules/auth/application/use-cases/get-child';
 import { GetEveningStreak } from '@/modules/journal/application/use-cases/get-evening-streak';
@@ -24,6 +25,7 @@ import { UpdateParentName } from '@/modules/auth/application/use-cases/update-pa
 import { BetterAuthGateway } from '@/modules/auth/infrastructure/http/better-auth-gateway';
 import { createAuthClientSetup } from '@/modules/auth/infrastructure/http/auth-client-setup';
 import { DeviceActiveChildPreference } from '@/modules/auth/infrastructure/device/device-active-child-preference';
+import { PlaceholderChildPhotoFiles } from '@/modules/auth/infrastructure/device/placeholder-child-photo-files';
 import { HttpChildRepository } from '@/modules/auth/infrastructure/http/http-child-repository';
 import { HttpConsentRepository } from '@/modules/auth/infrastructure/http/http-consent-repository';
 import type { ParentAuthClient } from '@/modules/auth/infrastructure/http/parent-auth-client';
@@ -87,6 +89,7 @@ export interface AppServices {
   readonly rememberActiveChild: RememberActiveChild;
   readonly forgetActiveChild: ForgetActiveChild;
   readonly updateChildProfile: UpdateChildProfile;
+  readonly deleteChildProfile: DeleteChildProfile;
   readonly completeEveningRitual: CompleteEveningRitual;
   readonly getJournalWeek: GetJournalWeek;
   readonly getPhotoMemories: GetPhotoMemories;
@@ -263,6 +266,7 @@ export function createAppServices(): AppServices {
     rememberActiveChild: new RememberActiveChild(activeChildPreference),
     forgetActiveChild: new ForgetActiveChild(activeChildPreference),
     updateChildProfile: new UpdateChildProfile(childRepository),
+    deleteChildProfile: new DeleteChildProfile(childRepository, new PlaceholderChildPhotoFiles()),
     completeEveningRitual: new CompleteEveningRitual(journalRepository),
     getJournalWeek: new GetJournalWeek(journalRepository),
     getPhotoMemories: new GetPhotoMemories(photoRepository),
