@@ -232,6 +232,14 @@ module's entities goes in that module's `ui/components/`. Style with `StyleSheet
   `ChildRepository.update` (`PATCH /children/:id`) and returns the child as the backend
   reads it back, age range recomputed. Avatars are built-in codes (`CHILD_AVATARS`) drawn
   by `ChildAvatar`; a code the app doesn't know shows the initial.
+- A profile is deleted with `DeleteChildProfile` (`/children/<id>/delete`, reached from the
+  preferences), after two confirmations drawn in the app — never `Alert.alert`, which does
+  nothing on the web: the « irréversible » warning, then the child's first name typed
+  (`confirmsFirstName`). The backend deletes the child and its cascade
+  (`DELETE /children/:id`), then the `ChildPhotoFiles` port erases the device's
+  `photos/<childId>/` (a no-op adapter while photos are placeholders). The use case returns
+  the household's first remaining child; `replaceActiveChild` makes it active, or leaves none
+  and the screen opens the household.
 - In-memory data resets on full reload — expected until the API lands; don't "fix" it with
   ad-hoc persistence.
 

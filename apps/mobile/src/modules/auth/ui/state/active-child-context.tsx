@@ -29,6 +29,11 @@ interface ActiveChildContextValue {
    * list stays reachable to switch or add one.
    */
   adoptOnlyChild(children: readonly Child[]): boolean;
+  /**
+   * After the active child was deleted: `next` becomes active, or, with no
+   * child left, none is and the device forgets the deleted one.
+   */
+  replaceActiveChild(next: Child | null): void;
   /** On sign-out: the device forgets the child too. */
   clearActiveChild(): void;
 }
@@ -119,6 +124,21 @@ export function ActiveChildProvider({ children }: PropsWithChildren) {
     [activeChild, isLoading, adoptChild],
   );
 
+  const replaceActiveChild = useCallback(
+    (next: Child | null) => {
+      if (next) {
+        adoptChild(next);
+        return;
+      }
+      // Unlike sign-out, the session stays: nothing is left to restore.
+      latestSelection.current += 1;
+      setIsSelecting(false);
+      setActiveChild(null);
+      void services.forgetActiveChild.execute();
+    },
+    [services, adoptChild],
+  );
+
   const clearActiveChild = useCallback(() => {
     latestSelection.current += 1;
     setIsSelecting(false);
@@ -129,8 +149,24 @@ export function ActiveChildProvider({ children }: PropsWithChildren) {
   }, [services]);
 
   const value = useMemo(
-    () => ({ activeChild, isLoading, selectChild, adoptChild, adoptOnlyChild, clearActiveChild }),
-    [activeChild, isLoading, selectChild, adoptChild, adoptOnlyChild, clearActiveChild],
+    () => ({
+      activeChild,
+      isLoading,
+      selectChild,
+      adoptChild,
+      adoptOnlyChild,
+      replaceActiveChild,
+      clearActiveChild,
+    }),
+    [
+      activeChild,
+      isLoading,
+      selectChild,
+      adoptChild,
+      adoptOnlyChild,
+      replaceActiveChild,
+      clearActiveChild,
+    ],
   );
 
   return <ActiveChildContext.Provider value={value}>{children}</ActiveChildContext.Provider>;

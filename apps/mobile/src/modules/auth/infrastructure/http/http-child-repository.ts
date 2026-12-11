@@ -67,6 +67,14 @@ export class HttpChildRepository implements ChildRepository {
       throw toChildError(error);
     }
   }
+
+  async delete(id: string): Promise<void> {
+    try {
+      await this.http.delete<void>(childPath(id));
+    } catch (error) {
+      throw toChildError(error);
+    }
+  }
 }
 
 function childPath(id: string): string {
