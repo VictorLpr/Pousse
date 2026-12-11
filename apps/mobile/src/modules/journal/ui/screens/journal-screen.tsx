@@ -28,7 +28,7 @@ import { ScreenHeader } from '@/shared/ui/components/screen-header';
 import { useAsyncData } from '@/shared/ui/hooks/use-async-data';
 import { colors, fonts } from '@/shared/ui/theme';
 
-/** The week a child's journal shows, forgotten when another child becomes active. */
+/** The week the parent moved to, for that child only: any other child opens on this week. */
 interface ViewedWeek {
   readonly childId: string;
   readonly weekStart: string;
