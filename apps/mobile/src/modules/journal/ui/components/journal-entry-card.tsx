@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { JournalEntry } from '@/modules/journal/domain/entities/journal-entry';
 import { EmotionIcon } from '@/modules/journal/ui/components/emotion-icon';
 import { entryPhotoDescription, isPhotoOnDevice } from '@/modules/journal/ui/format/photo';
-import { formatFullDate } from '@/shared/ui/format/date';
+import { dateOfDay, formatFullDate } from '@/shared/ui/format/date';
 import { capitalize } from '@/shared/ui/format/text';
 import { colors, fonts } from '@/shared/ui/theme';
 
@@ -16,14 +16,13 @@ interface JournalEntryCardProps {
 
 /** One evening of the journal: its emotion, its proud moment, its day and its photo. */
 export function JournalEntryCard({ entry, emotionLabel }: JournalEntryCardProps) {
-  const dateLabel = formatFullDate(entry.createdAt);
+  // The entry's own day, not `createdAt`: a ritual kept after midnight belongs to the evening before.
+  const dateLabel = formatFullDate(dateOfDay(entry.date));
   const photoDescription = entryPhotoDescription(entry.photo);
-  const accessibilityLabel = [
-    `Souvenir du ${dateLabel}, ${emotionLabel} : ${entry.text}`,
-    photoDescription,
-  ]
+  const accessibilityLabel = [`Souvenir du ${dateLabel}`, emotionLabel, photoDescription]
     .filter(Boolean)
-    .join(', ');
+    .join(', ')
+    .concat(` : ${entry.text}`);
 
   return (
     <View accessible accessibilityLabel={accessibilityLabel} style={styles.entry}>
