@@ -5,7 +5,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useServices } from '@/di/services-provider';
 import { emotionLabel } from '@/modules/journal/ui/format/emotion';
 import { useEmotions } from '@/modules/journal/ui/hooks/use-emotions';
-import { photoCountLabel } from '@/modules/memories/ui/format/photo';
+import { photoCountLabel, photoDayOf, photoTileColor } from '@/modules/memories/ui/format/photo';
 import { AppShell } from '@/shared/ui/components/app-shell';
 import { LoadStatus } from '@/shared/ui/components/load-status';
 import { OverlineLabel } from '@/shared/ui/components/overline-label';
@@ -21,10 +21,9 @@ import { colors, fonts } from '@/shared/ui/theme';
 export function GalleryScreen() {
   const services = useServices();
   const { activeChild, isLoading } = useActiveChild();
-  const { state, retry } = useAsyncData(activeChild?.id ?? null, async (childId) => {
-    const entries = await services.getJournalEntries.execute(childId);
-    return entries.filter((entry) => entry.photo !== null);
-  });
+  const { state, retry } = useAsyncData(activeChild?.id ?? null, (childId) =>
+    services.getPhotoMemories.execute(childId),
+  );
   const catalog = useEmotions();
 
   if (isLoading) {
@@ -48,9 +47,9 @@ export function GalleryScreen() {
     );
   }
 
-  const entriesWithPhoto = state.data;
-  const photoCount = entriesWithPhoto.length;
-  const monthLabel = photoCount > 0 ? formatMonth(entriesWithPhoto[0].createdAt) : null;
+  const photos = state.data;
+  const photoCount = photos.length;
+  const monthLabel = photoCount > 0 ? formatMonth(photoDayOf(photos[0].takenOn)) : null;
 
   return (
     <AppShell route="gallery">
@@ -62,24 +61,31 @@ export function GalleryScreen() {
       {monthLabel && <OverlineLabel style={styles.monthLabel}>{monthLabel}</OverlineLabel>}
 
       <View style={styles.grid}>
-        {entriesWithPhoto.map((entry) => {
-          const label = capitalize(emotionLabel(catalog, entry.emotionCode) ?? '');
-          const dateLabel = formatShortDate(entry.createdAt);
+        {photos.map((photo) => {
+          const label = photo.emotionCode
+            ? capitalize(emotionLabel(catalog, photo.emotionCode) ?? '')
+            : null;
+          const dateLabel = formatShortDate(photoDayOf(photo.takenOn));
           return (
             <View
-              key={entry.id}
+              key={photo.id}
               accessible
-              accessibilityLabel={`Photo souvenir, ${label}, ${dateLabel}`}
+              accessibilityLabel={
+                label ? `Photo souvenir, ${label}, ${dateLabel}` : `Photo souvenir, ${dateLabel}`
+              }
               style={styles.item}
             >
               <View
-                style={[
-                  styles.photo,
-                  { backgroundColor: entry.emotionCode === 'proud' ? colors.peach : colors.sage },
-                ]}
+                style={[styles.photo, { backgroundColor: photoTileColor(photo.emotionCode) }]}
               />
               <Text style={styles.caption}>
-                <Text style={styles.captionEmotion}>{label}</Text> · {dateLabel}
+                {label ? (
+                  <>
+                    <Text style={styles.captionEmotion}>{label}</Text> · {dateLabel}
+                  </>
+                ) : (
+                  dateLabel
+                )}
               </Text>
             </View>
           );

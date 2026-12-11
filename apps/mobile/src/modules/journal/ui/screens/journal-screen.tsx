@@ -3,6 +3,7 @@ import { Fragment } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { useServices } from '@/di/services-provider';
+import { localDayOf } from '@/modules/journal/domain/entities/journal-entry';
 import { AppShell } from '@/shared/ui/components/app-shell';
 import { Divider } from '@/shared/ui/components/divider';
 import { EmotionIcon } from '@/modules/journal/ui/components/emotion-icon';
@@ -23,7 +24,7 @@ export function JournalScreen() {
   const services = useServices();
   const { activeChild, isLoading } = useActiveChild();
   const { state, retry } = useAsyncData(activeChild?.id ?? null, (childId) =>
-    services.getJournalEntries.execute(childId),
+    services.getJournalWeek.execute(childId, localDayOf(new Date())),
   );
   const catalog = useEmotions();
 
@@ -34,7 +35,7 @@ export function JournalScreen() {
     return <Redirect href="/" />;
   }
 
-  const entries = state.status === 'ready' ? state.data : [];
+  const entries = state.status === 'ready' ? state.data.entries : [];
 
   return (
     <AppShell route="journal">

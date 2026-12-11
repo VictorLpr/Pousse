@@ -36,9 +36,9 @@ export function HomeScreen() {
         return;
       }
       const today = localDayOf(new Date());
-      services.getJournalEntries
-        .execute(activeChild.id)
-        .then((entries) => setDoneTonight(entries.some((entry) => entry.date === today)))
+      services.getJournalWeek
+        .execute(activeChild.id, today)
+        .then((week) => setDoneTonight(week.entries.some((entry) => entry.date === today)))
         // Unknown status: keep the ritual open, the recap explains if tonight's entry exists.
         .catch(() => setDoneTonight(false));
     }, [services, activeChild]),

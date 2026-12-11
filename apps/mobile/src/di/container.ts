@@ -5,7 +5,8 @@ import { CreateChildProfile } from '@/modules/auth/application/use-cases/create-
 import { ForgetActiveChild } from '@/modules/auth/application/use-cases/forget-active-child';
 import { GetChild } from '@/modules/auth/application/use-cases/get-child';
 import { GetEveningStreak } from '@/modules/journal/application/use-cases/get-evening-streak';
-import { GetJournalEntries } from '@/modules/journal/application/use-cases/get-journal-entries';
+import { GetJournalWeek } from '@/modules/journal/application/use-cases/get-journal-week';
+import { GetPhotoMemories } from '@/modules/memories/application/use-cases/get-photo-memories';
 import { GetBadges } from '@/modules/challenges/application/use-cases/get-badges';
 import { GetWeekChallenges } from '@/modules/challenges/application/use-cases/get-week-challenges';
 import { ListChildren } from '@/modules/auth/application/use-cases/list-children';
@@ -44,6 +45,10 @@ import { InMemoryEmotionCatalog } from '@/modules/journal/infrastructure/persist
 import { InMemoryJournalEntryRepository } from '@/modules/journal/infrastructure/persistence/in-memory/in-memory-journal-entry-repository';
 import { PlaceholderPhotoPicker } from '@/modules/journal/infrastructure/device/placeholder-photo-picker';
 import { InMemoryParentAccountRepository } from '@/modules/auth/infrastructure/persistence/in-memory/in-memory-parent-account-repository';
+import type { PhotoMemoryRepository } from '@/modules/memories/domain/ports/photo-memory-repository';
+import { HttpPhotoMemoryRepository } from '@/modules/memories/infrastructure/http/http-photo-memory-repository';
+import { InMemoryPhotoMemoryRepository } from '@/modules/memories/infrastructure/persistence/in-memory/in-memory-photo-memory-repository';
+import { seedPhotoMemories } from '@/modules/memories/infrastructure/persistence/in-memory/seed';
 import type { BadgeRepository } from '@/modules/challenges/domain/ports/badge-repository';
 import type { ChildChallengeRepository } from '@/modules/challenges/domain/ports/child-challenge-repository';
 import { HttpBadgeRepository } from '@/modules/challenges/infrastructure/http/http-badge-repository';
@@ -83,7 +88,8 @@ export interface AppServices {
   readonly forgetActiveChild: ForgetActiveChild;
   readonly updateChildProfile: UpdateChildProfile;
   readonly completeEveningRitual: CompleteEveningRitual;
-  readonly getJournalEntries: GetJournalEntries;
+  readonly getJournalWeek: GetJournalWeek;
+  readonly getPhotoMemories: GetPhotoMemories;
   readonly getEveningStreak: GetEveningStreak;
   readonly listEmotions: ListEmotions;
   readonly pickRitualPhoto: PickRitualPhoto;
@@ -155,14 +161,16 @@ function createChildAdapters(
 interface JournalAndChallengeAdapters {
   readonly journal: JournalEntryRepository;
   readonly emotions: EmotionCatalog;
+  readonly photos: PhotoMemoryRepository;
   readonly badges: BadgeRepository;
   readonly challenges: ChildChallengeRepository;
 }
 
 /**
- * The API awards badges on its own after an entry or a completed challenge.
- * The fake backend shares one badge repository between the journal and the
- * challenges to do the same.
+ * The API awards badges on its own after an entry or a completed challenge,
+ * and keeps an entry's photo in the gallery. The fake backend shares one
+ * badge repository between the journal and the challenges, and hands the
+ * journal's photos to the gallery, to do the same.
  */
 function createJournalAndChallengeAdapters(
   api: ApiConnection | null,
@@ -174,22 +182,34 @@ function createJournalAndChallengeAdapters(
     return {
       journal: new HttpJournalEntryRepository(api.http),
       emotions: new HttpEmotionCatalog(api.http),
+      photos: new HttpPhotoMemoryRepository(api.http),
       badges: new HttpBadgeRepository(api.http),
       challenges: new HttpChildChallengeRepository(api.http),
     };
   }
   const childExists = async (childId: string) => (await children.findById(childId)) !== null;
   const badges = new InMemoryBadgeRepository(seedBadgeCatalog, seedBadgeAwards, childExists, clock);
+  const photos = new InMemoryPhotoMemoryRepository(seedPhotoMemories, childExists, idGenerator);
   return {
     journal: new InMemoryJournalEntryRepository(
       seedJournalEntries,
       seedEmotions,
       childExists,
       (childId, streak) => badges.awardForEvening(childId, { streak }),
+      (entry, photo) =>
+        photos.saveForEntry({
+          childId: entry.childId,
+          fileName: photo.fileName,
+          mimeType: photo.mimeType,
+          takenOn: entry.date,
+          journalEntryId: entry.id,
+          emotionCode: entry.emotionCode,
+        }),
       idGenerator,
       clock,
     ),
     emotions: new InMemoryEmotionCatalog(seedEmotions),
+    photos,
     badges,
     challenges: new InMemoryChildChallengeRepository(
       seedChallengeCatalog,
@@ -222,6 +242,7 @@ export function createAppServices(): AppServices {
   const {
     journal: journalRepository,
     emotions: emotionCatalog,
+    photos: photoRepository,
     badges: badgeRepository,
     challenges: challengeRepository,
   } = createJournalAndChallengeAdapters(api, childRepository, idGenerator, clock);
@@ -243,7 +264,8 @@ export function createAppServices(): AppServices {
     forgetActiveChild: new ForgetActiveChild(activeChildPreference),
     updateChildProfile: new UpdateChildProfile(childRepository),
     completeEveningRitual: new CompleteEveningRitual(journalRepository),
-    getJournalEntries: new GetJournalEntries(journalRepository),
+    getJournalWeek: new GetJournalWeek(journalRepository),
+    getPhotoMemories: new GetPhotoMemories(photoRepository),
     getEveningStreak: new GetEveningStreak(journalRepository),
     listEmotions: new ListEmotions(emotionCatalog),
     pickRitualPhoto: new PickRitualPhoto(new PlaceholderPhotoPicker()),

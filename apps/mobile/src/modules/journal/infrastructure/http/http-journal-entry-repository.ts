@@ -1,32 +1,37 @@
 import type {
   CreatedJournalEntry,
-  JournalEntry,
   NewJournalEntry,
 } from '@/modules/journal/domain/entities/journal-entry';
+import type { JournalWeek } from '@/modules/journal/domain/entities/journal-week';
 import type { JournalEntryRepository } from '@/modules/journal/domain/ports/journal-entry-repository';
 import { journalErrorOf } from '@/modules/journal/infrastructure/http/journal-api-error';
 import {
   createdJournalEntryFromDto,
   createJournalEntryBodyOf,
-  journalEntryFromDto,
   type CreatedJournalEntryDto,
-  type JournalEntryDto,
 } from '@/modules/journal/infrastructure/http/journal-entry-dto';
+import {
+  journalWeekFromDto,
+  type JournalWeekDto,
+} from '@/modules/journal/infrastructure/http/journal-week-dto';
 import type { HttpClient } from '@/shared/infrastructure/http/http-client';
 
 interface StreakDto {
   readonly streak: number;
 }
 
-/** The journal on the API (`/journal/entries`, `/journal/streak`), for the signed-in parent. */
+/**
+ * The journal on the API (`/journal/week`, `/journal/entries`,
+ * `/journal/streak`), for the signed-in parent.
+ */
 export class HttpJournalEntryRepository implements JournalEntryRepository {
   constructor(private readonly http: HttpClient) {}
 
-  async findByChildId(childId: string): Promise<JournalEntry[]> {
-    const query = new URLSearchParams({ childId });
+  async findWeek(childId: string, day: string): Promise<JournalWeek> {
+    const query = new URLSearchParams({ childId, day });
     try {
-      const entries = await this.http.get<JournalEntryDto[]>(`/journal/entries?${query}`);
-      return entries.map(journalEntryFromDto);
+      const week = await this.http.get<JournalWeekDto>(`/journal/week?${query}`);
+      return journalWeekFromDto(week);
     } catch (error) {
       throw journalErrorOf(error);
     }
