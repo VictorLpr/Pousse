@@ -2,6 +2,7 @@ import { Redirect, useRouter } from 'expo-router';
 import {
   Bell,
   CircleQuestionMark,
+  Download,
   Image as ImageIcon,
   Lock,
   LogOut,
@@ -136,6 +137,15 @@ export function SettingsScreen() {
         title="Aide & contact"
         accessibilityHint="Bientôt disponible"
         onPress={showComingSoon}
+      />
+      <Divider />
+      <SettingsRow
+        icon={<Download size={20} color={colors.ink} strokeWidth={1.9} />}
+        title={`Exporter les données de ${activeChild.firstName}`}
+        subtitle="Un fichier avec tout ce que Pousse garde"
+        accessibilityLabel={`Exporter les données de ${activeChild.firstName}`}
+        accessibilityHint="Dit ce que contient le fichier avant de le télécharger"
+        onPress={() => router.push(`/children/${activeChild.id}/export`)}
       />
       <Divider />
       <SettingsRow

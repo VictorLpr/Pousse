@@ -1,6 +1,8 @@
 /**
  * The privacy policy the parent accepts when creating a child profile, in
- * plain French. Changing what it says means raising `PRIVACY_POLICY_VERSION`:
+ * plain French; it mirrors `docs/gdpr/record-of-processing.md`. A change of
+ * substance (what is kept, why, where, for how long) means raising
+ * `PRIVACY_POLICY_VERSION`, as that record's « Changing the policy » says:
  * a consent proves the parent agreed to one version of this text.
  */
 export interface PrivacyPolicyItem {
@@ -34,7 +36,7 @@ export const PRIVACY_POLICY_SECTIONS: readonly PrivacyPolicySection[] = [
       {
         label: 'Vos soirées',
         detail:
-          "l'émotion choisie, le petit mot écrit ensemble, les défis réussis et les trophées gagnés.",
+          "l'émotion choisie, le petit mot écrit ensemble, les défis réussis et les badges gagnés.",
       },
       {
         label: 'Votre accord',
@@ -71,14 +73,14 @@ export const PRIVACY_POLICY_SECTIONS: readonly PrivacyPolicySection[] = [
     title: 'Combien de temps',
     paragraphs: [
       'Tant que votre compte existe.',
-      "Quand le profil d'un enfant est supprimé, tout ce qui le concerne part avec lui : ses soirées, ses défis, ses trophées et votre accord.",
+      "Quand le profil d'un enfant est supprimé, tout ce qui le concerne part avec lui : ses soirées, ses défis, ses badges et votre accord.",
     ],
   },
   {
     title: 'Vos droits',
     paragraphs: [
       'Vous pouvez à tout moment consulter, récupérer ou effacer les données de votre enfant.',
-      'Ces actions arrivent bientôt, directement dans les Préférences.',
+      'Tout se fait dans les Préférences : « Exporter les données » vous donne un fichier avec tout ce que Pousse garde sur votre enfant, et « Supprimer le profil » efface tout.',
     ],
   },
 ];

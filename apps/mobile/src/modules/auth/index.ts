@@ -5,6 +5,7 @@
  */
 export { CreateChildProfile } from '@/modules/auth/application/use-cases/create-child-profile';
 export { DeleteChildProfile } from '@/modules/auth/application/use-cases/delete-child-profile';
+export { ExportChildData } from '@/modules/auth/application/use-cases/export-child-data';
 export { GetChild } from '@/modules/auth/application/use-cases/get-child';
 export { ListChildren } from '@/modules/auth/application/use-cases/list-children';
 export { RegisterParent } from '@/modules/auth/application/use-cases/register-parent';
